@@ -211,6 +211,7 @@ Every user links their own account, on the page with their chats:
    proves that the scanned account is yours.
 
 One person at a time can link. If someone just stopped halfway, wait a few minutes.
+Whoever starts five times without finishing has to wait for up to an hour.
 
 - **Unknown contact?** Right after linking, collecting all names from Signal can take a few
   minutes. They appear by themselves.
@@ -283,6 +284,11 @@ settings. It does **not** contain the master key, which you should have copied d
 > **Protect your backups like the server itself.** Stored messages are encrypted, but the keys of
 > the linked devices in `signal-data` are not. Whoever has them can read new messages and send
 > as your users. Choose an encrypted folder or drive.
+>
+> **Before a backup leaves the machine**, for example to a cloud service or a drive at another
+> place, it has to be encrypted with a password that only you know. Many backup programs have
+> an option for this, often called client-side encryption. Never put the master key in the
+> same place.
 
 Make a backup in a folder that already exists. Everything stops for a moment, and messages that
 arrive meanwhile wait at Signal:

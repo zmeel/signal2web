@@ -119,6 +119,20 @@ test('an attempt without a scan ends by itself', async () => {
   await linking.start(bob);
 });
 
+test('someone who keeps starting without finishing has to make room for others', async () => {
+  const { api, linking, alice, bob } = await setUp({ scanPeriod: 20, finishPeriod: 20 });
+  api.answers.set('/v1/qrcodelink', [500, {}]);
+  await expect(linking.start(alice)).rejects.toThrow('signal_unavailable');
+  api.answers.clear();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await linking.start(alice);
+    await waitFor(linking, alice, 'failed');
+  }
+  await expect(linking.start(alice)).rejects.toThrow('linking_too_often');
+  await linking.start(bob);
+  expect(linking.status(bob).state).toBe('waiting');
+});
+
 test('a scan after cancelling is undone', async () => {
   const { api, linking, alice } = await setUp();
   await linking.start(alice);

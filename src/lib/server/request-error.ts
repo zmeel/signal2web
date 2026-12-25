@@ -13,6 +13,7 @@ const statusByCode = {
   own_account: 409,
   already_linked: 409,
   linking_busy: 409,
+  linking_too_often: 429,
   not_linked: 409,
   wrong_code: 400,
   identity_changed: 409,

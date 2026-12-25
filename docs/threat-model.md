@@ -53,6 +53,7 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | Receiving another user's live events           | Events are routed by the session's user, never by client input. The session is checked again before every event                         | 2     |
 | Fetching another user's attachment             | signal-api keeps all attachments in one folder without owners, so the app records ownership, encrypts the file and deletes the original | 2, 5  |
 | Ending up with another user's Signal account   | One linking attempt at a time, confirmed with a code sent to the account's own "Note to Self"                                           | 5     |
+| Keeping others from linking                    | After five attempts in an hour without finishing, a user has to wait                                                                    | 6     |
 
 ### A sender of malicious messages
 

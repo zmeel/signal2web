@@ -12,6 +12,7 @@ import { RequestError } from '../request-error.ts';
 import { minute, second } from '../security/durations.ts';
 import { isDemoAccount } from '../signal/demo-gateway.ts';
 import type { SignalDevices } from '../signal/gateway.ts';
+import { LinkingLimit } from './linking-limit.ts';
 import { findSignalAccount, listSignalAccounts } from './signal-accounts.ts';
 import type { SignalConnections } from './signal-connections.ts';
 
@@ -20,7 +21,7 @@ const defaultTiming = {
   scanPeriod: 110 * second,
   /** After the scan, exchanging keys and contacts takes a while. */
   finishPeriod: 40 * second,
-  confirmationPeriod: 10 * minute,
+  confirmationPeriod: 5 * minute,
   checkInterval: second
 };
 const maximumWrongCodes = 5;
@@ -59,6 +60,7 @@ export class DeviceLinking {
   readonly #connections: SignalConnections;
   readonly #timing: typeof defaultTiming;
   readonly #failures = new Map<string, LinkingFailure>();
+  readonly #limit = new LinkingLimit();
   #attempt: Attempt | undefined;
 
   constructor(
@@ -86,23 +88,34 @@ export class DeviceLinking {
   async start(userId: string): Promise<void> {
     this.#failures.delete(userId);
     if (this.#attempt) return this.#resume(this.#attempt, userId);
-    // Demo chats have to be removed first, so they never end up among real ones.
-    if (isDemoAccount(this.#findLinkedId(userId) ?? '')) throw new RequestError('already_linked');
+    this.#requirePermission(userId);
     // Claimed before the first pause, so two requests can never both continue.
     const attempt = { userId, uri: '', expiresAt: 0, isAbandoned: false, wrongCodes: 0 };
     this.#attempt = attempt;
     try {
-      await this.#removeOldLink(userId);
-      await this.removeUnknownAccounts();
-      const known = await this.#devices.listAccounts();
-      Object.assign(attempt, { uri: await this.#devices.startLinking() });
-      attempt.expiresAt = Date.now() + this.#timing.scanPeriod;
-      this.#inBackground(this.#waitForScan(attempt, known));
+      await this.#showCode(attempt);
     } catch (error) {
       this.#attempt = undefined;
       log('linking_failed', describeError(error));
       throw new RequestError('signal_unavailable');
     }
+  }
+
+  #requirePermission(userId: string): void {
+    // Demo chats have to be removed first, so they never end up among real ones.
+    if (isDemoAccount(this.#findLinkedId(userId) ?? '')) throw new RequestError('already_linked');
+    if (this.#limit.isReached(userId)) throw new RequestError('linking_too_often');
+  }
+
+  async #showCode(attempt: Attempt): Promise<void> {
+    await this.#removeOldLink(attempt.userId);
+    await this.removeUnknownAccounts();
+    const known = await this.#devices.listAccounts();
+    attempt.uri = await this.#devices.startLinking();
+    attempt.expiresAt = Date.now() + this.#timing.scanPeriod;
+    // Only now, so problems with the service do not count.
+    this.#limit.count(attempt.userId);
+    this.#inBackground(this.#waitForScan(attempt, known));
   }
 
   /** The QR code cannot be withdrawn, so a new attempt continues with the same one. */
@@ -130,6 +143,7 @@ export class DeviceLinking {
     }
     this.#attempt = undefined;
     await this.#connections.link({ userId, accountId: attempt.accountId });
+    this.#limit.reset(userId);
     this.#audit('signal_linked', userId);
   }
 
@@ -201,6 +215,7 @@ export class DeviceLinking {
     if (accountId !== linkedId) return this.#fail(attempt, 'other_account');
     this.#attempt = undefined;
     await this.#connections.connect({ userId, accountId });
+    this.#limit.reset(userId);
     this.#audit('signal_linked_again', userId);
   }
 

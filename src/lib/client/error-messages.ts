@@ -16,6 +16,7 @@ const messages: Record<ApiErrorCode, string> = {
   own_account: 'You cannot do this to your own account.',
   already_linked: 'This Signal account is already in use on this server.',
   not_linked: 'Link your Signal account first.',
+  linking_too_often: 'You started linking too often without finishing. Try again in an hour.',
   linking_busy: 'Another link is still being handled. Try again in a few minutes.',
   wrong_code: 'That code is not correct. Check the message in Note to Self.',
   identity_changed: 'The safety number of this contact changed. Accept it first.',
