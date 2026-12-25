@@ -73,10 +73,11 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 
 ### An app administrator (no access to the server itself)
 
-| Threat                                  | Control                                                                                                                                      | Phase   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                                         | 1, 2    |
-| Taking over an account through recovery | An admin reset deletes the wrapped keys and stored messages and unlinks Signal, so it gives access to neither history nor the Signal account | 1, 2, 5 |
+| Threat                                  | Control                                                                                                                                                                                                                                                               | Phase   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                                                                                                                                                                  | 1, 2    |
+| Taking over an account through recovery | An admin reset deletes the wrapped keys and stored messages and unlinks Signal, so it gives access to neither history nor the Signal account                                                                                                                          | 1, 2, 5 |
+| Removing the other admins               | **Not prevented.** Every admin can reset, disable or delete any other admin, so one compromised admin account can remove the rest. Admins cannot remove themselves, such changes need a recent passkey check, and access can be restored with a command on the server | 1       |
 
 ### The server administrator (root on the host)
 
@@ -124,9 +125,14 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - A stolen, unlocked browser gives access to what its user can see until the page
   is closed or the session is revoked. Adding or replacing credentials still
   needs the passkey.
+- A passphrase is the only unlock method that could be guessed. The server hands out
+  the key locked with it only within ten minutes of a passkey check, so a session
+  stolen later is not enough to start guessing.
+- Names that mix Latin with another alphabet are refused, because they can imitate an
+  existing name. A name written entirely in another alphabet can still look similar.
 - The server seals messages with the user's public key, but cannot sign them. Someone
   who can write to the database could add invented messages. They still cannot read
-  or change existing ones, and the browser notices if records are swapped.
+  existing ones, and the browser notices if records are swapped.
 - Rate limits and pending passkey requests live in memory and reset on restart.
 
 ## Out of scope

@@ -1,6 +1,7 @@
 import { redirect, type RequestEvent } from '@sveltejs/kit';
 import { findSession } from '../accounts/sessions.ts';
 import type { AppContext } from '../app-context.ts';
+import { log } from '../logger.ts';
 import { RequestError } from '../request-error.ts';
 import { rateLimitKey } from '../security/client-address.ts';
 import type { RateLimit } from '../security/rate-limits.ts';
@@ -27,12 +28,22 @@ export async function guardRequest(
   return access === 'sign_in_required' ? askToSignIn(event) : undefined;
 }
 
+let hasWarned = false;
+
+/** Once is enough: the settings cannot change while the app runs. */
+function warnAboutMissingProxy(isMissing: boolean): void {
+  if (!isMissing || hasWarned) return;
+  hasWarned = true;
+  log('proxy_not_trusted');
+}
+
 function identifyClient(
   { locals, request, cookies, getClientAddress }: RequestEvent,
   context: AppContext
 ): void {
   const forwardedFor = request.headers.get('x-forwarded-for');
   const { trustedProxies } = context.config;
+  warnAboutMissingProxy(trustedProxies.isMissingProxy(getClientAddress(), forwardedFor));
   locals.context = context;
   locals.clientAddress = trustedProxies.resolveClient(getClientAddress(), forwardedFor);
   const token = readSessionToken(cookies);

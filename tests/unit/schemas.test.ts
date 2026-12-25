@@ -14,6 +14,10 @@ test('accepts names in any script', () => {
   expect(inviteStart.parse({ token, name: ' Zoë 李 ' }).name).toBe('Zoë 李');
 });
 
+test('turns look-alike letter variants into ordinary letters', () => {
+  expect(inviteStart.parse({ token, name: 'Ａｄｍｉｎ' }).name).toBe('Admin');
+});
+
 test('drops passkey extension results, which could contain an unlock secret', () => {
   const response = { clientDataJSON: 'a', authenticatorData: 'b', signature: 'c' };
   const clientExtensionResults = { prf: { results: { first: 'secret' } } };

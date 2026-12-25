@@ -11,6 +11,7 @@ const messages: Record<ApiErrorCode, string> = {
   recovery_failed: 'That recovery code was not accepted.',
   not_found: 'That no longer exists. Reload the page.',
   name_taken: 'Someone else already uses that name. Choose another one.',
+  name_mixes_alphabets: 'Use letters from one alphabet only, so names cannot be imitated.',
   last_passkey: 'This is your only passkey. Add another one before removing it.',
   own_account: 'You cannot do this to your own account.',
   already_linked: 'A Signal account is already linked.',

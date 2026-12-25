@@ -3,6 +3,8 @@ import ipaddr from 'ipaddr.js';
 type Address = ipaddr.IPv4 | ipaddr.IPv6;
 type Network = [Address, number];
 
+const localRanges = new Set<string>(['private', 'uniqueLocal', 'loopback', 'linkLocal']);
+
 export class TrustedProxies {
   readonly #networks: Network[];
 
@@ -26,6 +28,15 @@ export class TrustedProxies {
       client = ipaddr.process(previous);
     }
     return client.toString();
+  }
+
+  /**
+   * Recognises a proxy that is missing from the settings: a neighbour on a private
+   * network that passes on somebody else's address. All visitors then look like one.
+   */
+  isMissingProxy(peer: string, forwardedFor: string | null): boolean {
+    const address = ipaddr.process(peer);
+    return forwardedFor !== null && localRanges.has(address.range()) && !this.#includes(address);
   }
 
   #includes(address: Address): boolean {

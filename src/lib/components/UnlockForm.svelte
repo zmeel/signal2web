@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmIdentity } from '#lib/client/sign-in.ts';
+  import { confirmIdentity, withRecentSignIn } from '#lib/client/sign-in.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import { unlockWithPassphrase, unlockWithRecoveryCode } from '#lib/client/unlock.ts';
   import { normaliseRecoveryCode } from '#lib/client/keys/recovery-code.ts';
@@ -12,7 +12,7 @@
   async function useSecret() {
     // A complete recovery code cannot be mistaken for anything else, so one field is enough.
     if (normaliseRecoveryCode(secret)) await unlockWithRecoveryCode(secret);
-    else await unlockWithPassphrase(secret);
+    else await withRecentSignIn(() => unlockWithPassphrase(secret));
   }
 
   async function usePasskey() {

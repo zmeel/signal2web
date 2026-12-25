@@ -95,6 +95,24 @@ The app listens only on the machine itself, at `http://127.0.0.1:3000`. Put an
 HTTPS reverse proxy of your choice in front of it. The proxy must pass on the
 `Origin` header, and must not cache or modify responses.
 
+**Tell the app about your proxy.** Set `TRUSTED_PROXIES` in `.env` to the address
+from which the proxy reaches the app. Otherwise all visitors appear to come from one
+address: they share their rate limits, so a single attacker can block signing in for
+everyone, and the audit log is of little use. For a proxy on the same machine as
+Docker, that address belongs to Docker's own network, which is normally covered by:
+
+```
+TRUSTED_PROXIES=172.16.0.0/12
+```
+
+Start the app again after a change, sign in, and look at **Recent activity** in the
+settings: it should show your real address. If it still shows a private address, add
+that one. While the setting is missing, the log contains `proxy_not_trusted`:
+
+```bash
+sudo docker compose logs app
+```
+
 ### The master key
 
 `secrets/master.key` encrypts data that the server itself needs, such as phone

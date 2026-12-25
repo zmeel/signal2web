@@ -5,6 +5,7 @@ import { inTransaction } from '../storage/database.ts';
 import { recordAudit } from './audit-log.ts';
 import { replaceCredentials, type NewPasskey } from './enrolment.ts';
 import { deleteInvite, requireInvite, type Invite } from './invites.ts';
+import { mixesAlphabets } from './lookalike-names.ts';
 import { requireRecoveryKeys, requireUserByRecoveryVerifier } from './recovery.ts';
 import { findUser, findUserByName, insertUser } from './users.ts';
 
@@ -20,6 +21,7 @@ export function enrolmentPurpose(userId: string): string {
 
 export function requireInvitedName({ database }: AppContext, invite: Invite, name: string): string {
   if (invite.kind === 'signup') {
+    if (mixesAlphabets(name)) throw new RequestError('name_mixes_alphabets');
     if (findUserByName(database, name)) throw new RequestError('name_taken');
     return name;
   }

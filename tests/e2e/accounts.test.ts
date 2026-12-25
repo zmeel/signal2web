@@ -68,6 +68,27 @@ test('falls back to a passphrase when the passkey cannot unlock', async ({ page 
   await expect(page.getByText('Your messages are unlocked.')).toBeVisible();
 });
 
+test('asks for the passkey before a passphrase can be tried later on', async ({ page }) => {
+  await enrol(page, createInviteOnServer('admin'), { hasPrf: false, passphrase });
+  await page.reload();
+  // Stands in for a sign-in of more than ten minutes ago.
+  const refusal = { status: 403, json: { code: 'recent_sign_in_required' } };
+  await page.route('/api/account/passphrase', (route) => route.fulfill(refusal), { times: 1 });
+  const confirmed = page.waitForResponse('/api/account/reauthenticate');
+  await page.getByLabel('Or enter your passphrase or recovery code').fill(passphrase);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  expect((await confirmed).status()).toBe(200);
+  await expect(page.getByText('Your messages are unlocked.')).toBeVisible();
+});
+
+test('refuses a name that could imitate another', async ({ page }) => {
+  await page.goto(createInviteOnServer('admin'));
+  // The first letter is Cyrillic.
+  await page.getByLabel('Your name').fill('\u0410dmin');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('letters from one alphabet only')).toBeVisible();
+});
+
 test('refuses a weak passphrase', async ({ page }) => {
   await enrol(page, createInviteOnServer('admin'));
   await page.getByRole('link', { name: 'Settings' }).click();

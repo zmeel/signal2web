@@ -25,8 +25,14 @@ const label = z
   .regex(/^[^\p{C}]+$/u)
   .transform((text) => text.normalize('NFC'));
 
+/** NFKC turns look-alike variants, such as full-width letters, into ordinary ones. */
+const userName = z
+  .string()
+  .transform((text) => text.normalize('NFKC'))
+  .pipe(label);
+
 export const inviteToken = z.object({ token });
-export const inviteStart = z.object({ token, name: label });
+export const inviteStart = z.object({ token, name: userName });
 export const recoveryStart = z.object({ verifier: token });
 
 export const recoveryKeys = z.object({ verifier: token, wrap: keyWrap });
@@ -86,7 +92,7 @@ const enrolment = z
 
 export type Enrolment = z.infer<typeof enrolment>;
 
-export const inviteCompletion = z.object({ token, name: label, enrolment });
+export const inviteCompletion = z.object({ token, name: userName, enrolment });
 export const recoveryCompletion = z.object({ verifier: token, enrolment });
 export const signIn = z.object({ authentication });
 export const passkeyAddition = z.object(newPasskey);

@@ -23,6 +23,19 @@ test.each([null, '', 'nonsense', '<script>'])('falls back to the proxy for %j', 
   expect(proxies.resolveClient('172.18.0.1', header)).toBe('172.18.0.1');
 });
 
+test.each([
+  ['', '172.18.0.1', '198.51.100.1', true],
+  ['172.18.0.1', '192.168.1.5', '198.51.100.1', true],
+  ['172.18.0.0/16', '172.18.0.1', '198.51.100.1', false],
+  ['', '172.18.0.1', null, false],
+  ['', '203.0.113.5', '198.51.100.1', false]
+])(
+  'with setting %j, peer %s and header %j, a proxy is missing: %j',
+  (setting, peer, header, is) => {
+    expect(new TrustedProxies(setting).isMissingProxy(peer, header)).toBe(is);
+  }
+);
+
 test('groups IPv6 addresses by network', () => {
   expect(rateLimitKey('2001:db8:1:2:3::4')).toBe(rateLimitKey('2001:db8:1:2:ffff::1'));
   expect(rateLimitKey('2001:db8:1:2::1')).not.toBe(rateLimitKey('2001:db8:1:3::1'));

@@ -16,8 +16,8 @@ interface LockedKeys {
   }[];
 }
 
-function fetchLockedKeys(): Promise<LockedKeys> {
-  return callApi('GET', '/api/account/keys');
+function fetchLockedKeys(path = '/api/account/keys'): Promise<LockedKeys> {
+  return callApi('GET', path);
 }
 
 /** Returns false when this passkey can sign in but cannot unlock. */
@@ -31,8 +31,9 @@ export async function unlockWithPasskey({ response, secret }: UsedPasskey): Prom
   return true;
 }
 
+/** The server asks for a recent sign-in first, so call this through withRecentSignIn. */
 export async function unlockWithPassphrase(passphrase: string): Promise<void> {
-  const { publicKey, wraps } = await fetchLockedKeys();
+  const { publicKey, wraps } = await fetchLockedKeys('/api/account/passphrase');
   const wrap = wraps.find(({ method }) => method === 'passphrase');
   if (!wrap?.salt) throw new WrongSecretError();
   const salt = decode(await loadSodium(), wrap.salt);

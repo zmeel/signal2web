@@ -8,6 +8,7 @@ const statusByCode = {
   recovery_failed: 401,
   not_found: 404,
   name_taken: 409,
+  name_mixes_alphabets: 400,
   last_passkey: 409,
   own_account: 409,
   already_linked: 409,
