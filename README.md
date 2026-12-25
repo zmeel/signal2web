@@ -11,15 +11,15 @@ their own Signal account.
 Complete, but new: it has had **little use with real accounts.** Keep Signal on your phone
 as your main device, and make backups.
 
-| Phase | Result                                               | State   |
-| ----- | ---------------------------------------------------- | ------- |
-| 0     | Threat model, project skeleton, automated checks     | Done    |
-| 1     | Passkeys, invites, recovery, sessions                | Done    |
-| 2     | Encrypted storage and user isolation, on fake data   | Done    |
-| 3     | Chat interface, on fake data                         | Done    |
-| 4     | Archive, deletion, disappearing messages             | Done    |
-| 5     | Linking real Signal accounts                         | Testing |
-| 6     | Notifications, final hardening, full operating guide | Testing |
+| Phase | Result                                               | State |
+| ----- | ---------------------------------------------------- | ----- |
+| 0     | Threat model, project skeleton, automated checks     | Done  |
+| 1     | Passkeys, invites, recovery, sessions                | Done  |
+| 2     | Encrypted storage and user isolation, on fake data   | Done  |
+| 3     | Chat interface, on fake data                         | Done  |
+| 4     | Archive, deletion, disappearing messages             | Done  |
+| 5     | Linking real Signal accounts                         | Done  |
+| 6     | Notifications, final hardening, full operating guide | Done  |
 
 ## Security
 
