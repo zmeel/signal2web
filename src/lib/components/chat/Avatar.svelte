@@ -49,8 +49,11 @@
     color: light-dark(#5a510f, #eee6b0);
   }
 
-  /* These screens had only one colour. */
-  :global(:root[data-theme^='terminal']) .avatar {
+  /* These styles have only a few colours. */
+  :global(
+      :root:is([data-theme^='terminal'], [data-theme='home-computer'], [data-theme='field-guide'])
+    )
+    .avatar {
     border: 1px solid var(--control-border);
     background: none;
     color: var(--text);

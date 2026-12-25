@@ -1,6 +1,6 @@
 /*
  * Looks like the screens of the seventies and eighties, which had one colour of light:
- * usually green or amber. Photos and emoji keep their own colours.
+ * usually green, amber or white. Photos and emoji keep their own colours.
  */
 :root[data-theme^='terminal'] {
   color-scheme: dark;
@@ -41,20 +41,28 @@
   --glow: rgb(255 176 0 / 0.4);
 }
 
+:root[data-theme='terminal-white'] {
+  --surface: #060707;
+  --raised: #0d0f0f;
+  --border: #3a4040;
+  --control-border: #7d8686;
+  --text: #e8eeee;
+  --text-muted: #a9b2b2;
+  --accent: #ffffff;
+  --on-accent: #060707;
+  --danger: #ffb3a6;
+  --own: #222727;
+  --highlight: #474d4d;
+  --shade: rgb(232 238 238 / 0.1);
+  --glow: rgb(232 238 238 / 0.35);
+}
+
 /* The faint lines of such a screen, only behind the text so that it stays easy to read. */
 :root[data-theme^='terminal'] body {
   background-image: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.35) 2px 4px);
 }
 
-:root[data-theme^='terminal'] body :is(*, *::before, *::after) {
-  border-radius: 0;
-}
-
 /* Dark letters on a bright background do not glow. */
 :root[data-theme^='terminal'] button.primary {
   text-shadow: none;
-}
-
-:root[data-theme^='terminal'] ::placeholder {
-  color: var(--text-muted);
 }

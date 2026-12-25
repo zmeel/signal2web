@@ -8,7 +8,10 @@
     light: 'Light',
     dark: 'Dark',
     'terminal-green': 'Terminal, green',
-    'terminal-amber': 'Terminal, amber'
+    'terminal-amber': 'Terminal, amber',
+    'terminal-white': 'Terminal, white',
+    'home-computer': 'Blue home computer',
+    'field-guide': 'Field guide'
   };
 
   let theme = $state<Theme>('system');

@@ -17,6 +17,7 @@ export const contentSecurityPolicy: Directives = {
   // Decrypted attachments are shown from in-memory blob URLs.
   'img-src': ['self', 'blob:'],
   'media-src': ['blob:'],
+  'font-src': ['self'],
   'connect-src': ['self'],
   'manifest-src': ['self'],
   'worker-src': ['self'],

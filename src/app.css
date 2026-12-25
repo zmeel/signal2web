@@ -108,6 +108,10 @@ textarea {
   color: var(--text);
 }
 
+::placeholder {
+  color: var(--text-muted);
+}
+
 input[type='checkbox'] {
   min-height: 0;
   width: 1.15rem;

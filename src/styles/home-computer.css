@@ -1,0 +1,21 @@
+/*
+ * Looks like the home computers of the eighties, with light blue letters on blue. The
+ * colours differ more from each other than they did then, so that the text is easy to read.
+ */
+:root[data-theme='home-computer'] {
+  color-scheme: dark;
+  --surface: #352a86;
+  --raised: #2c2272;
+  --border: #6a5dc8;
+  --control-border: #9b90ea;
+  --text: #d3ccff;
+  --text-muted: #b9b0f5;
+  --accent: #f1f58a;
+  --on-accent: #2c2272;
+  --danger: #ffb9ad;
+  --own: #43379c;
+  --highlight: #5548b8;
+  --shade: rgb(211 204 255 / 0.1);
+  --radius: 0;
+  font-family: ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+}

@@ -1,0 +1,88 @@
+/* Cream paper or almost black, large narrow titles, and one orange accent. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url('./fonts/bricolage-grotesque.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Newsreader;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('./fonts/newsreader.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Newsreader;
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('./fonts/newsreader-italic.woff2') format('woff2');
+}
+
+:root[data-theme='field-guide'] {
+  --surface: light-dark(#f4f1e7, #0d0d0b);
+  --raised: light-dark(#faf8ef, #161613);
+  --border: light-dark(#c2bca8, #45433a);
+  --control-border: light-dark(#7d7864, #8a8471);
+  --text: light-dark(#11110e, #ece7d8);
+  --text-muted: light-dark(#66624f, #a09a88);
+  --accent: light-dark(#b5330a, #ff7a50);
+  --on-accent: light-dark(#ffffff, #14100c);
+  --danger: light-dark(#b8232b, #ff7b7b);
+  --own: light-dark(#fde8dc, #2a130c);
+  --highlight: light-dark(#fff1b8, #4a3f10);
+  --shade: light-dark(rgb(60 50 20 / 0.06), rgb(236 231 216 / 0.07));
+  /* Only for lines, because it is too light for text. */
+  --bright: light-dark(#f04a16, #ff5a2b);
+  --radius: 0;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+:root[data-theme='field-guide'] body::before {
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--bright);
+  content: '';
+}
+
+:root[data-theme='field-guide'] h1 {
+  font-size: 1.9rem;
+  font-weight: 750;
+  font-stretch: 75%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* The name of a chat stays as its owner wrote it. */
+:root[data-theme='field-guide'] #pane-title {
+  font-size: 1.35rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-theme='field-guide'] .card > h2 {
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='field-guide'] .message-text {
+  font-family: Newsreader, 'Iowan Old Style', Georgia, serif;
+  font-size: 1.15rem;
+}
+
+:root[data-theme='field-guide'] .message-text a {
+  color: var(--text);
+  text-decoration: underline 2px var(--bright);
+  text-underline-offset: 0.2em;
+}
+
+:root[data-theme='field-guide'] .quote {
+  border-left-color: var(--bright);
+}
