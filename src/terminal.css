@@ -1,0 +1,60 @@
+/*
+ * Looks like the screens of the seventies and eighties, which had one colour of light:
+ * usually green or amber. Photos and emoji keep their own colours.
+ */
+:root[data-theme^='terminal'] {
+  color-scheme: dark;
+  --radius: 0;
+  font-family: ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+  text-shadow: 0 0 0.45em var(--glow);
+}
+
+:root[data-theme='terminal-green'] {
+  --surface: #050a07;
+  --raised: #08120b;
+  --border: #1b5630;
+  --control-border: #2f9a52;
+  --text: #4dff88;
+  --text-muted: #38c266;
+  --accent: #a6ffc3;
+  --on-accent: #050a07;
+  --danger: #ffb454;
+  --own: #0c2e18;
+  --highlight: #1a5229;
+  --shade: rgb(77 255 136 / 0.1);
+  --glow: rgb(77 255 136 / 0.4);
+}
+
+:root[data-theme='terminal-amber'] {
+  --surface: #0c0802;
+  --raised: #150e03;
+  --border: #5c4208;
+  --control-border: #a87a12;
+  --text: #ffb000;
+  --text-muted: #cf9010;
+  --accent: #ffd98a;
+  --on-accent: #0c0802;
+  --danger: #ff8f75;
+  --own: #362500;
+  --highlight: #563c00;
+  --shade: rgb(255 176 0 / 0.1);
+  --glow: rgb(255 176 0 / 0.4);
+}
+
+/* The faint lines of such a screen, only behind the text so that it stays easy to read. */
+:root[data-theme^='terminal'] body {
+  background-image: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.35) 2px 4px);
+}
+
+:root[data-theme^='terminal'] body :is(*, *::before, *::after) {
+  border-radius: 0;
+}
+
+/* Dark letters on a bright background do not glow. */
+:root[data-theme^='terminal'] button.primary {
+  text-shadow: none;
+}
+
+:root[data-theme^='terminal'] ::placeholder {
+  color: var(--text-muted);
+}

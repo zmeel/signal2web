@@ -1,5 +1,6 @@
 <script lang="ts">
   import '../app.css';
+  import '../terminal.css';
   import { onMount } from 'svelte';
   import { clearNotifications, renewNotifications } from '#lib/client/notifications.ts';
   import type { LayoutProps } from './$types';

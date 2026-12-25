@@ -184,9 +184,9 @@ test('shortcuts lead to the next chat and to an overview', async ({ page, isMobi
 test('remembers the chosen colours', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByLabel('Colours on this device').selectOption('dark');
+  await page.getByLabel('Style on this device').selectOption('dark');
   await page.reload();
   const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
   expect(await scheme()).toBe('dark');
-  await expect(page.getByLabel('Colours on this device')).toHaveValue('dark');
+  await expect(page.getByLabel('Style on this device')).toHaveValue('dark');
 });

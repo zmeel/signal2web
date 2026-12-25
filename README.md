@@ -38,7 +38,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Warns you when the safety number of a contact changes
 - Notifications, if you want them, that never say who wrote or what
 - Disappearing messages disappear here too, including from the archive
-- Light and dark colours, on computers and phones
+- Light and dark colours, or the look of an old green or amber terminal, on computers and phones
 - Works entirely with the keyboard; press `Ctrl+/` for an overview
 
 Voice and video calls are not supported. Stickers, polls and view-once media show only

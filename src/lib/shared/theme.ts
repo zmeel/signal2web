@@ -1,4 +1,4 @@
-export const themes = ['system', 'light', 'dark'] as const;
+export const themes = ['system', 'light', 'dark', 'terminal-green', 'terminal-amber'] as const;
 export type Theme = (typeof themes)[number];
 
 export function toTheme(value: string | undefined): Theme {

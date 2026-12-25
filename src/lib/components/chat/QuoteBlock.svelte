@@ -31,7 +31,7 @@
     border: 0;
     border-left: 3px solid var(--accent);
     border-radius: 0.35rem;
-    background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.08));
+    background: var(--shade);
     color: inherit;
     font-size: 0.875rem;
     text-align: start;
