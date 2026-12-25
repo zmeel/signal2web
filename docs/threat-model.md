@@ -43,24 +43,27 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | Bypassing the reverse proxy         | The app authenticates every request itself; the port binds to loopback by default | 0, 1  |
 | Forged proxy headers                | Forwarded headers are ignored unless the direct peer is a configured proxy        | 1     |
 | Cross-site scripting                | Strict nonce-based CSP, Trusted Types, no raw HTML rendering                      | 0     |
-| Cross-site request forgery          | Origin checks, `SameSite=Strict` cookies, origin check on WebSocket upgrades      | 1, 2  |
+| Cross-site request forgery          | Origin checks, `SameSite=Strict` cookies                                          | 1     |
 
 ### Another user of the same installation
 
 | Threat                                         | Control                                                                                                                                 | Phase |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | Reading another user's chats by changing an ID | Ownership is part of every query; other users' IDs answer "not found"                                                                   | 2     |
-| Receiving another user's live events           | WebSocket events are routed by the session's user, never by client input                                                                | 2     |
+| Receiving another user's live events           | Events are routed by the session's user, never by client input. The session is checked again before every event                         | 2     |
 | Fetching another user's attachment             | signal-api keeps all attachments in one folder without owners, so the app records ownership, encrypts the file and deletes the original | 2, 5  |
 | Ending up with another user's Signal account   | One linking attempt at a time, confirmed with a code sent to the account's own "Note to Self"                                           | 5     |
+| Keeping others from linking                    | After five attempts in an hour without finishing, a user has to wait                                                                    | 6     |
 
 ### A sender of malicious messages
 
-| Threat                                             | Control                                                                                        | Phase |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- |
-| Active content in attachments (HTML, SVG, scripts) | Only safe raster image, audio and video types display inline; everything else is download-only | 2, 3  |
-| Misleading names or text                           | Names and text are always rendered as text; control characters are neutralised                 | 3     |
-| Oversized content                                  | Size limits and storage quotas                                                                 | 2     |
+| Threat                                             | Control                                                                                                                                                                                 | Phase |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Active content in attachments (HTML, SVG, scripts) | The browser looks at the content itself, not at the claimed type. Only common picture, audio and video formats that cannot contain scripts are shown; everything else can only be saved | 2, 3  |
+| Misleading names or text                           | Always rendered as text. Control characters and characters that reverse text are removed                                                                                                | 3     |
+| Misleading links                                   | Only `http` and `https` links whose visible host is the real one become clickable. They open separately and do not reveal where they were clicked                                       | 3     |
+| Taking over a contact                              | Signal holds back messages when the safety number changes. The chat shows a warning until the user accepts it                                                                           | 5     |
+| Oversized content                                  | Size limits and storage quotas                                                                                                                                                          | 2     |
 
 ### Someone who steals the database, a disk or a backup
 
@@ -68,15 +71,16 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | Reading stored messages                      | Content is encrypted to the user's public key. The private key is stored only wrapped by a passkey, recovery code or passphrase               | 2     |
 | Guessing a weak passphrase offline           | Argon2id and a minimum strength                                                                                                               | 1     |
-| Reading phone numbers and push subscriptions | Encrypted with the master key, which lives outside the database                                                                               | 1     |
+| Reading phone numbers and push subscriptions | Encrypted with the master key, which lives outside the database                                                                               | 2     |
 | Stealing signal-cli's files                  | **Not prevented by the app.** These files are not encrypted, and hold device keys and contacts. Use an encrypted folder and encrypted backups | –     |
 
 ### An app administrator (no access to the server itself)
 
-| Threat                                  | Control                                                                                                                   | Phase |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                      | 1, 2  |
-| Taking over an account through recovery | An admin reset destroys the wrapped keys and unlinks Signal, so it gives access to neither history nor the Signal account | 1, 5  |
+| Threat                                  | Control                                                                                                                                                                                                                                                               | Phase   |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                                                                                                                                                                  | 1, 2    |
+| Taking over an account through recovery | An admin reset deletes the wrapped keys and stored messages and unlinks Signal, so it gives access to neither history nor the Signal account                                                                                                                          | 1, 2, 5 |
+| Removing the other admins               | **Not prevented.** Every admin can reset, disable or delete any other admin, so one compromised admin account can remove the rest. Admins cannot remove themselves, such changes need a recent passkey check, and access can be restored with a command on the server | 1       |
 
 ### The server administrator (root on the host)
 
@@ -87,7 +91,8 @@ Root controls the machine, so the app **cannot** fully protect against them.
   handle them, misuse the linked Signal device, or serve changed app code that
   steals a user's key at the next unlock.
 - **Always visible to root:** who has an account, timestamps, message sizes,
-  number of messages per chat, and signal-cli's contact data.
+  number of messages and reactions per chat, how
+  far a chat has been read, and signal-cli's contact data.
 
 Use an installation only if you trust the person who runs the server.
 
@@ -106,15 +111,71 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 
 ## Other risks
 
-| Risk                                 | Control                                                                                                                                                            | Phase |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| Vulnerable or malicious dependencies | Exact versions and a lockfile, no install scripts by default, images pinned by digest, automated scans                                                             | 0     |
-| Escape from a container              | Non-root, no capabilities, read-only filesystem, no privilege escalation                                                                                           | 0     |
-| Secrets or content in logs           | One logger that accepts only known event names and safe fields                                                                                                     | 1     |
-| Secrets in Git                       | Ignored local files, secret scanning in CI                                                                                                                         | 0     |
-| Messages lost while the app is down  | signal-api fetches messages only while the app is connected; until then they stay queued at Signal. A crash between receiving and storing can still lose a message | 5     |
-| Deleted content surviving on disk    | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
-| Push services learning content       | Opt-in; notifications say only "New message". The push service still sees timing and the browser's address                                                         | 6     |
+| Risk                                     | Control                                                                                                                                                            | Phase |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Vulnerable or malicious dependencies     | Exact versions and a lockfile, no install scripts by default, images pinned by digest, automated scans                                                             | 0     |
+| Escape from a container                  | Non-root, no capabilities, read-only filesystem, no privilege escalation                                                                                           | 0     |
+| Secrets or content in logs               | One logger that accepts only known event names and safe fields                                                                                                     | 1     |
+| Secrets in Git                           | Ignored local files, secret scanning in CI                                                                                                                         | 0     |
+| Messages lost while the app is down      | signal-api fetches messages only while the app is connected; until then they stay queued at Signal. A crash between receiving and storing can still lose a message | 5     |
+| Deleted content surviving on disk        | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
+| Push services learning content           | Opt-in; a notification is an empty signal, and the browser itself shows "New message". See the limits below                                                        | 6     |
+| Requests to addresses inside the network | A browser may only register a notification address of a known push service, and redirects are not followed                                                         | 6     |
+| Filling the disk                         | Quota per user, also for files stored at the same time. Failed sign-ins are kept up to a maximum                                                                   | 6     |
+| Restoring an old backup                  | Brings back sessions, passkeys and accounts that were removed since. The guide says to check them                                                                  | 6     |
+
+## Known limits of accounts
+
+- User names, sign-in times, client addresses and a coarse browser name ("Firefox
+  on Linux") are stored readable. Administrators see names and the audit log,
+  which is kept for 90 days.
+- A stolen, unlocked browser gives access to what its user can see until the page
+  is closed or the session is revoked. Adding or replacing credentials still
+  needs the passkey.
+- A passphrase is the only unlock method that could be guessed. The server hands out
+  the key locked with it only within ten minutes of a passkey check, so a session
+  stolen later is not enough to start guessing.
+- Names that mix Latin with another alphabet are refused, because they can imitate an
+  existing name. A name written entirely in another alphabet can still look similar.
+- The server seals messages with the user's public key, but cannot sign them. Someone
+  who can write to the database could add invented messages. They still cannot read
+  existing ones, and the browser notices if records are swapped.
+- Rate limits and pending passkey requests live in memory and reset on restart.
+
+## Known limits of the connection to Signal
+
+- **Received files are briefly unencrypted on disk.** signal-cli saves each file in its own
+  folder. The app encrypts it into its own storage and deletes the original right away.
+  Files it does not use, such as link previews, are removed within about 20 minutes.
+- **signal-cli keeps received messages in its unencrypted folder** until it has passed
+  them on, which normally takes less than a second.
+- **The service must belong to this app alone.** It cannot tell who scanned a QR code, so
+  accounts that belong to no user here are removed: at the start, and before each link.
+- **A code proves who owns a linked account.** Without it, someone could show their own QR
+  code to a victim and read along. The code goes to the victim's phone, with a warning.
+  A victim who passes on that code as well is not protected.
+- **The Signal service is software of others**, and holds the most sensitive keys. It has
+  no published port, no rights on the machine and a pinned version. It does need the
+  internet, so if it were compromised, nothing here would stop it from leaking those keys.
+- **Reading sends confirmations**, if the user allows those in Signal. That includes chats
+  with people who are not contacts yet.
+- **Timers are known from the first message on.** Signal does not tell the app the timer of
+  a chat in advance, so a chat started here shows it only after a message has arrived.
+
+## Known limits of notifications
+
+- **Push services see timing.** Google, Mozilla, Apple or Microsoft can see when a user gets a
+  message, the address of the browser, and the origin and address of the server. Several messages
+  within a few seconds give one signal. Users who do not want this leave notifications off.
+- **They belong to a session.** When it ends in any way, the server forgets the browser's address.
+  A notification that was already on its way can still arrive.
+- **Addresses are secrets.** Whoever knows one still needs the server's private key to use it. Both
+  are encrypted with the master key.
+- **The background script does one thing.** It is installed only when notifications are turned on,
+  sees no requests of the page and stores nothing.
+- **The app can reach the internet**, which it needs only for this. If the app were taken over,
+  that connection could be used to leak what it handles. Without notifications, a firewall may
+  block it.
 
 ## Out of scope
 
@@ -122,9 +183,38 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - Weaknesses in Signal itself or in signal-cli.
 - Voice and video calls, which are not supported.
 
+## Choices worth explaining
+
+- **Searching happens in the browser.** The server cannot read messages, so the
+  browser fetches and opens all of them once, and keeps them in memory until the page
+  is closed. The first search in a long history therefore takes a while.
+- **The server cannot read whom a chat is with.** When sending, the browser supplies the
+  address, and the server compares its fingerprint with the chat. A mistake can
+  therefore not send a message to somebody else.
+- **Deleting is final here, but not in backups.** Deleted content is overwritten in the
+  database, its journal is emptied, and attachments are removed. Copies remain in
+  backups and file system snapshots until those are deleted, which also goes for
+  disappearing messages.
+- **Quotes keep a copy.** A reply contains the text it quotes. When the original is
+  deleted for everyone, the app hides that text while the original's note is on the
+  screen, but the server cannot open the reply to remove it.
+- **The server knows when messages disappear.** It stores the timer of each message in
+  the open, because it has to delete them while nobody is signed in.
+- **Sending needs the server's help.** The server sees a message and its files in
+  memory while it passes them to Signal. On disk they are encrypted at all times.
+
+- **Live updates use server-sent events, not WebSockets.** Updates only travel from
+  server to browser. Server-sent events are ordinary requests, so they pass through
+  the same session check and rate limits as everything else.
+- **Fingerprints instead of addresses.** The server must recognise a chat it has seen
+  before. It stores a keyed hash for that, which includes the user, so the database
+  does not show that two users know the same person.
+
 ## Rules that follow from this
 
 1. Never implement cryptography; use libsodium and WebAuthn libraries.
 2. The server never receives a user's private key, recovery code or passphrase.
 3. Every query for user data takes the user ID from the session.
 4. Anything unexpected in configuration stops the app from starting.
+5. A route needs a session unless it is on the short list of public routes.
+6. Sensitive changes need a passkey check from the last ten minutes.

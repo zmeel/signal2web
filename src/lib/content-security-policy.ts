@@ -8,7 +8,8 @@ type Directives = NonNullable<NonNullable<Config['csp']>['directives']>;
  */
 export const contentSecurityPolicy: Directives = {
   'default-src': ['none'],
-  'script-src': ['self'],
+  // libsodium is WebAssembly. This permits compiling that, but not JavaScript's eval.
+  'script-src': ['self', 'wasm-unsafe-eval'],
   'style-src': ['self'],
   // Allows exactly one style attribute: SvelteKit's visually hidden element that
   // announces page changes to screen readers. A browser test fails if it changes.
@@ -23,5 +24,5 @@ export const contentSecurityPolicy: Directives = {
   'form-action': ['self'],
   'frame-ancestors': ['none'],
   'require-trusted-types-for': ['script'],
-  'trusted-types': ['svelte-trusted-html']
+  'trusted-types': ['svelte-trusted-html', 'service-worker']
 };

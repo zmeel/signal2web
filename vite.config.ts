@@ -8,6 +8,8 @@ export default defineConfig({
     sveltekit({
       compilerOptions: { runes: true },
       adapter: adapter(),
+      // It is registered only when someone turns notifications on.
+      serviceWorker: { register: false },
       csp: { mode: 'nonce', directives: contentSecurityPolicy }
     })
   ],

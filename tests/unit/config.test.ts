@@ -29,3 +29,8 @@ test('does not repeat an invalid value in the error', () => {
     expect.objectContaining({ message: expect.not.stringContaining('private-host') })
   );
 });
+
+test('rejects a proxy list that it cannot understand', () => {
+  const environment = { ORIGIN: 'https://chat.example.com', TRUSTED_PROXIES: 'my-proxy' };
+  expect(() => loadConfig(environment)).toThrow(/TRUSTED_PROXIES/);
+});

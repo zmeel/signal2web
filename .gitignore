@@ -2,6 +2,7 @@ node_modules/
 .svelte-kit/
 build/
 test-results/
+.e2e/
 playwright-report/
 coverage/
 
@@ -12,6 +13,7 @@ coverage/
 secrets/
 app-data/
 signal-data/
+*.key
 *.db
 *.db-*
 compose.override.yaml

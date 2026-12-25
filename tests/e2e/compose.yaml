@@ -1,0 +1,57 @@
+# Runs the real, hardened container with throw-away data. Start it with
+# tests/e2e/start-server.ts, which also creates a throw-away master key.
+name: signal2web-e2e
+
+services:
+  # Never contacts Signal. These tests use invented accounts only.
+  signal: !reset null
+
+  # A demo server.
+  app:
+    environment:
+      ORIGIN: http://localhost:4173
+      # Lets each test pretend to be a different visitor, with its own rate limits.
+      TRUSTED_PROXIES: 0.0.0.0/0
+      SIGNAL_API_URL: ''
+    depends_on: !reset {}
+    networks: !override [default]
+    ports: !override
+      - '127.0.0.1:4173:3000'
+    volumes: !override []
+    tmpfs: &throw-away
+      - /data:size=64m,mode=0700,uid=10001,gid=10001
+
+  # A server that is connected to Signal, or so it thinks.
+  linked-app:
+    extends: { file: compose.yaml, service: app }
+    environment:
+      ORIGIN: http://localhost:4174
+      TRUSTED_PROXIES: 0.0.0.0/0
+      SIGNAL_API_URL: http://fake-signal:8080
+    depends_on: !override
+      fake-signal: { condition: service_healthy }
+    networks: !override [default]
+    ports: !override
+      - '127.0.0.1:4174:3000'
+    volumes: !override []
+    tmpfs: *throw-away
+
+  # The same image, only because it already has everything this needs.
+  fake-signal:
+    image: signal2web:local
+    entrypoint: [node, /app/tests/support/fake-signal-server.ts]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8081').catch(() => process.exit(1))"]
+      interval: 1s
+      retries: 30
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - ./tests/support:/app/tests/support:ro
+    ports:
+      - '127.0.0.1:4175:8081'
+
+secrets:
+  master_key:
+    file: ./.e2e/master.key

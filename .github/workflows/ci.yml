@@ -23,6 +23,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm audit --audit-level=high
+      - run: shellcheck --external-sources scripts/*.sh tests/operations/*.sh
 
   browser:
     runs-on: ubuntu-24.04
@@ -32,8 +33,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26.15.1, cache: npm }
       - run: npm ci
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:server
       - run: npm run test:e2e
 
   image:
@@ -48,6 +49,27 @@ jobs:
           docker run --rm --volume "$PWD/image.tar:/image.tar:ro"
           aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
           image --input /image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+
+  operations:
+    # Installs, backs up and restores with the real images. No account is involved.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo tests/operations/backup-and-restore.sh
+
+  signal-image:
+    # Built by others, so its problems are reported here but cannot be fixed here.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Scan the image that connects to Signal
+        run: >
+          image=$(grep --only-matching 'bbernhard/signal-cli-rest-api:.*' compose.yaml) &&
+          docker run --rm
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image "$image" --severity HIGH,CRITICAL --ignore-unfixed
 
   secrets:
     runs-on: ubuntu-24.04

@@ -11,11 +11,75 @@ services:
     security_opt: ['no-new-privileges:true']
     tmpfs: ['/tmp:size=64m,mode=1777,noexec,nosuid,nodev']
     mem_limit: 1g
+    pids_limit: 200
     environment:
       ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      STORAGE_PER_USER_GB: ${STORAGE_PER_USER_GB:-20}
+      SIGNAL_API_URL: http://signal:8080
+    depends_on:
+      signal: { condition: service_healthy }
+    networks: [default, signal-api]
+    secrets: [master_key]
+    volumes:
+      # A missing folder is an error, because Docker would create it owned by root.
+      - type: bind
+        source: ${DATA_ROOT:-.}/app-data
+        target: /data
+        bind: { create_host_path: false }
     ports:
       # Loopback only: reachable for a proxy on this machine, not from the network.
       - '127.0.0.1:${APP_PORT:-3000}:3000'
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }
+
+  # Connects to Signal. It holds the keys of the linked devices, so only the app can
+  # reach it: it has no published port, and nothing else shares its network.
+  signal:
+    image: bbernhard/signal-cli-rest-api:0.102@sha256:6b35b3527459aec9c459398de33f4f229239b3f17b0989d4bceb5191ad71fca9
+    restart: unless-stopped
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs:
+      - /run:size=16m,exec,uid=1000,gid=1000
+      # signal-cli unpacks a library here, and holds large files while sending them.
+      - /tmp:size=512m,mode=1777,exec
+    mem_limit: 2g
+    pids_limit: 1000
+    environment:
+      S6_READ_ONLY_ROOT: '1'
+      MODE: json-rpc
+      # Messages wait at Signal until the app has a connection open to store them.
+      JSON_RPC_RECEIVE_MODE: manual
+      JSON_RPC_IGNORE_STORIES: 'true'
+      JSON_RPC_IGNORE_AVATARS: 'true'
+      JSON_RPC_IGNORE_STICKERS: 'true'
+      # A changed safety number has to be accepted by the user.
+      JSON_RPC_TRUST_NEW_IDENTITIES: on-first-use
+    networks: [signal-api, signal-internet]
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:-.}/signal-data
+        target: /home/.local/share/signal-cli
+        bind: { create_host_path: false }
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, 'http://127.0.0.1:8080/v1/health']
+      interval: 10s
+      timeout: 5s
+      # Starting can take a while on a slow machine.
+      start_period: 120s
+    logging:
+      # Its log contains phone numbers. Set SIGNAL_LOG_DRIVER only to solve a problem.
+      driver: ${SIGNAL_LOG_DRIVER:-none}
+
+networks:
+  # No way out to the internet, and no way in.
+  signal-api: { internal: true }
+  signal-internet: {}
+
+secrets:
+  master_key:
+    file: ${DATA_ROOT:-.}/secrets/master.key

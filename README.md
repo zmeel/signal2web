@@ -8,23 +8,57 @@ their own Signal account.
 
 ## Status
 
-Under construction. **There is nothing useful to run yet.**
+Complete, but new: it has had **little use with real accounts.** Keep Signal on your phone
+as your main device, and make backups.
 
-| Phase | Result                                               | State   |
-| ----- | ---------------------------------------------------- | ------- |
-| 0     | Threat model, project skeleton, automated checks     | Done    |
-| 1     | Passkeys, invites, recovery, sessions                | Planned |
-| 2     | Encrypted storage and user isolation, on fake data   | Planned |
-| 3     | Chat interface, on fake data                         | Planned |
-| 4     | Archive, deletion, disappearing messages             | Planned |
-| 5     | Linking real Signal accounts                         | Planned |
-| 6     | Notifications, final hardening, full operating guide | Planned |
+| Phase | Result                                               | State |
+| ----- | ---------------------------------------------------- | ----- |
+| 0     | Threat model, project skeleton, automated checks     | Done  |
+| 1     | Passkeys, invites, recovery, sessions                | Done  |
+| 2     | Encrypted storage and user isolation, on fake data   | Done  |
+| 3     | Chat interface, on fake data                         | Done  |
+| 4     | Archive, deletion, disappearing messages             | Done  |
+| 5     | Linking real Signal accounts                         | Done  |
+| 6     | Notifications, final hardening, full operating guide | Done  |
 
 ## Security
 
 Read the [threat model](docs/threat-model.md) first. In short: stored history can
 be unlocked only by its user, but whoever controls the server can still intercept
 new messages. Use an installation only if you trust the person who runs it.
+
+## What it does
+
+- Chats and groups, with replies, reactions, links and attachments
+- Pictures, sound and video open inside the page; other files can be saved
+- Search through all messages, on your own device
+- Archive, restore or delete messages and whole chats, one or many at once
+- Delete your own recent messages for everyone
+- Start a chat with any of your Signal contacts and groups
+- Warns you when the safety number of a contact changes
+- Notifications, if you want them, that never say who wrote or what
+- Disappearing messages disappear here too, including from the archive
+- Light and dark colours, on computers and phones
+- Works entirely with the keyboard; press `Ctrl+/` for an overview
+
+Voice and video calls are not supported. Stickers, polls and view-once media show only
+that they are there; open Signal on your phone to see them.
+
+**Older messages do not come along.** You see what is sent and received from the moment
+you link your account, even if your phone offers to transfer the history.
+
+## Contents
+
+- [Check your machine](#check-your-machine)
+- [Setup](#setup)
+- [HTTPS and your proxy](#https-and-your-proxy)
+- [Linking Signal](#linking-signal)
+- [Passkeys that unlock messages](#passkeys-that-unlock-messages)
+- [Notifications](#notifications)
+- [Updates](#updates)
+- [Backup and restore](#backup-and-restore)
+- [Losing access](#losing-access)
+- [Development](#development)
 
 ## Check your machine
 
@@ -37,37 +71,318 @@ line and leaves no container behind:
 sudo docker run --rm --user 10001:10001 --cap-drop ALL --read-only node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e node -e "require('fs').statSync('/'); require('crypto').randomBytes(32); console.log('Works on kernel', require('os').release())"
 ```
 
-## Run the current version
+## Setup
 
 Starting Docker with `sudo` is fine. The app inside the container still runs as an
 ordinary user (ID 10001), and refuses to start as root. Do not add your own
 account to a `docker` group to avoid `sudo`: that group amounts to root access.
 
-```bash
-cp .env.example .env
-```
+You need about 4 GB of disk space, apart from messages, and up to 3 GB of memory.
 
-Edit `.env`, then:
+**1. Get the code**, in the folder where you keep your Docker projects:
 
 ```bash
-sudo docker compose up -d --build
+sudo git clone https://github.com/<owner>/signal2web.git
 ```
 
-The app listens only on the machine itself, at `http://127.0.0.1:3000`. To make
-it reachable for users, put an HTTPS reverse proxy of your choice in front of it.
+```bash
+cd signal2web
+```
+
+**2. Create the folders:**
+
+```bash
+sudo mkdir -p app-data signal-data secrets
+```
+
+**3. Create the master key.** This command refuses to replace a key that already exists:
+
+```bash
+sudo sh -c 'set -C; openssl rand -base64 32 > secrets/master.key'
+```
+
+**4. Give the folders to the users inside the containers**, and to nobody else. There is
+no need to create these users on the machine itself. The part that connects to Signal has a
+user of its own (ID 1000). On some systems that is also the first person who got an account
+on the machine, who can then read `signal-data`.
+
+```bash
+sudo chown -R 10001:10001 app-data secrets
+```
+
+```bash
+sudo chown -R 1000:1000 signal-data
+```
+
+```bash
+sudo chmod 700 app-data signal-data secrets
+```
+
+```bash
+sudo chmod 400 secrets/master.key
+```
+
+**5. Create your settings**, then edit `.env`. `ORIGIN` must be the exact HTTPS address
+that users will open; passkeys are tied to it, so changing it later makes every
+existing passkey useless.
+
+```bash
+sudo cp .env.example .env
+```
+
+**6. Start.** The first time takes several minutes, because the app is built on your machine:
+
+```bash
+sudo docker compose up -d --build --wait
+```
+
+**7. Set up [HTTPS](#https-and-your-proxy)**, because passkeys do not work without it.
+
+**8. Create the first administrator.** This prints a link that works once, for three days:
+
+```bash
+sudo docker compose exec app node src/cli/create-invite.ts admin
+```
+
+Administrators invite everyone else from the **Users** page.
+
+**9. Copy the master key** to a safe place, such as a password manager:
+
+```bash
+sudo cat secrets/master.key
+```
+
+It encrypts data that the server itself needs, such as which Signal account belongs to whom.
+It cannot open messages; only each user can do that. The app does not start without the key
+that belongs to its database, so a backup is useless if you lose it. Keep it **apart from the
+backups**: together they reveal the accounts.
+
+## HTTPS and your proxy
+
+The app listens only on the machine itself, at `http://127.0.0.1:3000`. Put something in
+front of it that handles HTTPS. Do not open the app's own port to the network. There are two
+common ways:
+
+- **A reverse proxy** on the same machine, such as the one built into many NAS systems, or
+  nginx or Caddy. Only this machine and the browser can read the traffic.
+- **A tunnel or CDN** of another company, such as Cloudflare or a similar service. You do not
+  have to open a port in your router. But if it handles HTTPS for you, it **can read and
+  change everything that passes**: see the
+  [threat model](docs/threat-model.md#a-tls-terminating-proxy-or-cdn) for what that means.
+
+Whatever you use, it must:
+
+- pass on the `Origin` and `Host` headers, and add the visitor's address to `X-Forwarded-For`
+- **never cache** private content: respect the `Cache-Control` headers of the app, and switch
+  off rules such as "cache everything"
+- never change pages: switch off options that rewrite HTML or add scripts, because the app's
+  security policy blocks those, which breaks pages
+- allow requests of 100 MB, for sending files
+- not hold back `/api/events`, which stays open to show new messages at once. In nginx, that
+  takes `proxy_buffering off`
+
+An extra sign-in page of the proxy in front of the app is possible, and makes attacks from the
+internet harder. Notifications keep working behind it.
+
+**Tell the app about your proxy.** Set `TRUSTED_PROXIES` in `.env` to the address
+from which the proxy reaches the app. Otherwise all visitors appear to come from one
+address: they share their rate limits, so a single attacker can block signing in for
+everyone, and the audit log is of little use. For a proxy on the same machine as
+Docker, that address belongs to Docker's own network, which is normally covered by:
+
+```
+TRUSTED_PROXIES=172.16.0.0/12
+```
+
+Start the app again after a change, sign in, and look at **Recent activity** in the
+settings: it should show your real address. If it still shows a private address, add
+that one. While the setting is missing, the log contains `proxy_not_trusted`:
+
+```bash
+sudo docker compose logs app
+```
+
+## Linking Signal
+
+Every user links their own account, on the page with their chats:
+
+1. Choose **Link Signal account**, and scan the QR code with Signal on your phone, under
+   **Settings** and **Linked devices**.
+2. Signal2Web sends a code to your own **Note to Self**. Enter it on the page. This
+   proves that the scanned account is yours.
+
+One person at a time can link. If someone just stopped halfway, wait a few minutes.
+Whoever starts five times without finishing has to wait for up to an hour.
+
+- **Unknown contact?** Right after linking, collecting all names from Signal can take a few
+  minutes. They appear by themselves.
+- **No new messages?** If the device is gone from your phone's list, choose **Link again**
+  in the settings. Your stored messages stay. Signal removes linked devices that have
+  not been used for about a month, for example because the server was off.
+- **Unlinking** in the settings deletes everything stored here. Then remove the device on
+  your phone too.
+- **Read confirmations** follow the setting in Signal on your phone.
+
+If you used an earlier version, first choose **Remove demo chats**.
+
+The `signal` service must belong to this app alone: accounts that belong to no user here
+are removed from it. It writes no log, because that would contain phone numbers. To solve
+a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the app again:
+
+```bash
+sudo docker compose logs signal
+```
+
+## Passkeys that unlock messages
+
+One passkey can both sign you in and unlock your messages, but only if the place where it is kept
+supports the PRF extension of passkeys. Some password managers do not. Such a passkey still signs
+you in, and your passphrase unlocks your messages.
+
+To avoid typing the passphrase, add a second passkey under **Settings > Passkeys** with **Add on
+this device**. The list shows which passkeys only sign you in.
+
+## Notifications
+
+Everyone can turn on notifications in the settings, for each browser separately. They only say
+"New message", and also arrive while the page is closed. A message that you read within a few
+seconds gives no notification.
+
+- **iPhone and iPad:** first add the site to the Home Screen with the Share button, and open it
+  from there.
+- **No pop-up?** Choose **Send a test notification** in the settings. It says whether the test
+  arrived in your browser. If it did, your computer or phone holds it back.
+- **They end with the session:** when you sign out, or when you have not opened the app for
+  seven days. After signing in again in the same browser, they come back by themselves.
+- **The maker of the browser delivers them.** Google, Mozilla, Apple or Microsoft can see when
+  you get a message and from which server, but not from whom or what it says.
+
+The app needs access to the internet for this, but nothing has to reach it from outside.
+
+## Updates
+
+Update regularly: new versions also contain security fixes for the parts that others make.
+First make a [backup](#backup-and-restore). Then get the new version and start it:
+
+```bash
+sudo git pull
+```
+
+```bash
+sudo docker compose up -d --build --wait
+```
+
+Your data is adapted automatically, and everyone stays signed in. Open pages have to be
+reloaded. Old images stay behind; this removes all images that no container uses, also those
+of your other projects:
+
+```bash
+sudo docker image prune -a
+```
+
+**Going back** to an older version works only together with a backup from that time, because an
+older version refuses newer data. Get the older code with `sudo git checkout <commit>`, and
+restore the backup.
+
+**From an early version:** `secrets` is new since phase 2, and `signal-data` since phase 5.
+Create what is missing with steps 2 to 4 of the [setup](#setup) before you start the new
+version.
+
+## Backup and restore
+
+A backup contains all accounts and messages, the keys of the linked Signal devices, and your
+settings. It does **not** contain the master key, which you should have copied during the setup.
+
+> **Protect your backups like the server itself.** Stored messages are encrypted, but the keys of
+> the linked devices in `signal-data` are not. Whoever has them can read new messages and send
+> as your users. Choose an encrypted folder or drive.
+>
+> **Before a backup leaves the machine**, for example to a cloud service or a drive at another
+> place, it has to be encrypted with a password that only you know. Many backup programs have
+> an option for this, often called client-side encryption. Never put the master key in the
+> same place.
+
+Make a backup in a folder that already exists. Everything stops for a moment, and messages that
+arrive meanwhile wait at Signal:
+
+```bash
+sudo ./scripts/backup.sh /path/to/backups
+```
+
+To do this automatically, let the task scheduler of your machine run this as root, for example
+every night. With a number, only the newest backups are kept:
+
+```bash
+/path/to/signal2web/scripts/backup.sh /path/to/backups 14
+```
+
+Deleted and disappeared messages remain in older backups, until those are removed too. This also
+goes for snapshots of your file system. Copy the backups to another device now and then, because a
+backup on the same disk does not help when that disk fails.
+
+### Restoring
+
+On a new machine, first follow steps 1 to 4 of the [setup](#setup), but put your copy of the
+master key in `secrets/master.key` instead of creating a new one. Then:
+
+```bash
+sudo ./scripts/restore.sh /path/to/backups/signal2web-2030-01-31-030000.tar
+```
+
+This also starts the app. The data that was there is not deleted, but moved to a folder whose name
+starts with `before-restored`. Delete that folder once everything works.
+
+Afterwards:
+
+- **Look at the Users page.** Accounts, sessions and passkeys are as they were at the time of the
+  backup, so what was removed since then is back.
+- **Check that messages arrive.** Signal does not expect a device to go back in time. If new
+  messages stay away or cannot be read, choose **Link again** in the settings.
+- **Messages from after the backup** are not on the server any more. They are still on your
+  phone.
+- **Never run two copies** with the same data: they would get in each other's way at Signal.
+
+## Losing access
+
+| Lost                           | What to do                                             | Stored messages           |
+| ------------------------------ | ------------------------------------------------------ | ------------------------- |
+| A passkey                      | Sign in with another passkey, or use the recovery code | Kept                      |
+| Passkeys and recovery code     | An administrator resets the account                    | **Deleted**               |
+| Access for every administrator | Run the command below on the server                    | **Deleted** for that user |
+
+```bash
+sudo docker compose exec app node src/cli/create-invite.ts reset "User name"
+```
 
 ## Development
 
 Requires Node.js 26.
 
-| Command                             | Purpose                                    |
-| ----------------------------------- | ------------------------------------------ |
-| `npm ci`                            | Install the exact dependencies             |
-| `npm run dev`                       | Start a development server                 |
-| `npm run check`                     | Type checks                                |
-| `npm run lint`                      | Formatting and code rules                  |
-| `npm test`                          | Unit tests                                 |
-| `npm run build && npm run test:e2e` | Browser tests against the production build |
+| Command            | Purpose                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `npm ci`           | Install the exact dependencies                                        |
+| `npm run dev`      | Start a development server; needs `app-data` and `secrets/master.key` |
+| `npm run check`    | Type checks                                                           |
+| `npm run lint`     | Formatting and code rules                                             |
+| `npm test`         | Unit tests                                                            |
+| `npm run test:e2e` | Browser tests; start the test container first                         |
+
+The browser tests run against the real container, with throw-away data. An imitation
+takes the place of Signal, so no real account is ever involved:
+
+```bash
+npm run test:e2e:server
+```
+
+Installing, backing up and restoring have a test too. It needs root and Docker, on a machine
+where Signal2Web is not running:
+
+```bash
+sudo tests/operations/backup-and-restore.sh
+```
+
+Without `SIGNAL_API_URL`, the app is a demo server with invented people and messages. That
+is also how `npm run dev` works.
 
 Functions have at most 20 lines. ESLint enforces this, and it cannot be switched
 off in a file. Comments explain why, not what. Never commit real phone numbers,
