@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { TrustedProxies } from './security/client-address.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
 const localHostnames = new Set(['localhost', '127.0.0.1']);
 
-/** The adapter would trust these from anyone, so a spoofed header could pass as real. */
+/** The web server would trust these from anyone, so a spoofed header could pass as real. */
 const unsafeProxySettings = ['ADDRESS_HEADER', 'PROTOCOL_HEADER', 'HOST_HEADER', 'PORT_HEADER'];
 
 function isSecureOrigin(value: string): boolean {
@@ -14,14 +15,32 @@ function isSecureOrigin(value: string): boolean {
   return isSecure && url.origin === value;
 }
 
+function isProxyList(value: string): boolean {
+  try {
+    return Boolean(new TrustedProxies(value));
+  } catch {
+    return false;
+  }
+}
+
 const configSchema = z.object({
   ORIGIN: z
     .url({ protocol: /^https?$/, abort: true })
-    .refine(isSecureOrigin, 'must be an https origin without a path, like https://chat.example.com')
+    .refine(
+      isSecureOrigin,
+      'must be an https origin without a path, like https://chat.example.com'
+    ),
+  DATA_DIR: z.string().min(1).default('/data'),
+  TRUSTED_PROXIES: z
+    .string()
+    .default('')
+    .refine(isProxyList, 'must be a comma-separated list of IP addresses or CIDR ranges')
 });
 
 export interface Config {
   readonly origin: string;
+  readonly dataDirectory: string;
+  readonly trustedProxies: TrustedProxies;
 }
 
 function rejectUnsafeProxySettings(environment: Environment): void {
@@ -29,7 +48,7 @@ function rejectUnsafeProxySettings(environment: Environment): void {
   if (found.length > 0) throw new Error(`Remove unsupported settings: ${found.join(', ')}`);
 }
 
-/** Error messages name the setting but never repeat its value, which may be secret. */
+/** Error messages name the setting but never repeat its value, which may be private. */
 export function loadConfig(environment: Environment): Config {
   rejectUnsafeProxySettings(environment);
   const result = configSchema.safeParse(environment);
@@ -39,5 +58,6 @@ export function loadConfig(environment: Environment): Config {
     );
     throw new Error(`Invalid configuration. ${problems.join('; ')}`);
   }
-  return { origin: result.data.ORIGIN };
+  const { ORIGIN: origin, DATA_DIR: dataDirectory, TRUSTED_PROXIES } = result.data;
+  return { origin, dataDirectory, trustedProxies: new TrustedProxies(TRUSTED_PROXIES) };
 }

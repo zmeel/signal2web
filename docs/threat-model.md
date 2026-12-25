@@ -68,7 +68,7 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | Reading stored messages                      | Content is encrypted to the user's public key. The private key is stored only wrapped by a passkey, recovery code or passphrase               | 2     |
 | Guessing a weak passphrase offline           | Argon2id and a minimum strength                                                                                                               | 1     |
-| Reading phone numbers and push subscriptions | Encrypted with the master key, which lives outside the database                                                                               | 1     |
+| Reading phone numbers and push subscriptions | Encrypted with the master key, which lives outside the database                                                                               | 2     |
 | Stealing signal-cli's files                  | **Not prevented by the app.** These files are not encrypted, and hold device keys and contacts. Use an encrypted folder and encrypted backups | –     |
 
 ### An app administrator (no access to the server itself)
@@ -116,6 +116,16 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 | Deleted content surviving on disk    | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
 | Push services learning content       | Opt-in; notifications say only "New message". The push service still sees timing and the browser's address                                                         | 6     |
 
+## Known limits of accounts
+
+- User names, sign-in times, client addresses and a coarse browser name ("Firefox
+  on Linux") are stored readable. Administrators see names and the audit log,
+  which is kept for 90 days.
+- A stolen, unlocked browser gives access to what its user can see until the page
+  is closed or the session is revoked. Adding or replacing credentials still
+  needs the passkey.
+- Rate limits and pending passkey requests live in memory and reset on restart.
+
 ## Out of scope
 
 - A compromised browser, operating system or phone of the user.
@@ -128,3 +138,5 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 2. The server never receives a user's private key, recovery code or passphrase.
 3. Every query for user data takes the user ID from the session.
 4. Anything unexpected in configuration stops the app from starting.
+5. A route needs a session unless it is on the short list of public routes.
+6. Sensitive changes need a passkey check from the last ten minutes.

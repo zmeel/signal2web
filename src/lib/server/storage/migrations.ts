@@ -1,0 +1,78 @@
+/**
+ * Each entry moves the database one version forward and runs exactly once.
+ * Never edit an entry that has been released; add a new one instead.
+ */
+export const migrations: readonly string[] = [
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    is_admin INTEGER NOT NULL CHECK (is_admin IN (0, 1)),
+    is_disabled INTEGER NOT NULL DEFAULT 0 CHECK (is_disabled IN (0, 1)),
+    -- Empty after an administrator reset, until the user enrols again.
+    public_key BLOB,
+    recovery_verifier_hash BLOB UNIQUE,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE passkeys (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    public_key BLOB NOT NULL,
+    counter INTEGER NOT NULL,
+    transports TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  ) STRICT;
+  CREATE INDEX passkeys_by_user ON passkeys (user_id);
+
+  -- Copies of a user's private key, each locked with a different secret that
+  -- the server never sees.
+  CREATE TABLE key_wraps (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    method TEXT NOT NULL CHECK (method IN ('passkey', 'passphrase', 'recovery')),
+    passkey_id TEXT REFERENCES passkeys (id) ON DELETE CASCADE,
+    salt BLOB,
+    ciphertext BLOB NOT NULL,
+    CHECK ((method = 'passkey') = (passkey_id IS NOT NULL)),
+    CHECK ((method = 'passphrase') = (salt IS NOT NULL))
+  ) STRICT;
+  CREATE UNIQUE INDEX one_wrap_per_method ON key_wraps (user_id, method, ifnull(passkey_id, ''));
+
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    token_hash BLOB NOT NULL UNIQUE,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    -- Removing a passkey also ends the sessions that were opened with it.
+    passkey_id TEXT NOT NULL REFERENCES passkeys (id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    authenticated_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX sessions_by_user ON sessions (user_id);
+
+  CREATE TABLE invites (
+    id TEXT PRIMARY KEY,
+    token_hash BLOB NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('signup', 'reset')),
+    -- For a signup this is the ID the new user will get.
+    user_id TEXT NOT NULL,
+    is_admin INTEGER NOT NULL CHECK (is_admin IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+
+  -- No foreign keys: the trail must survive the removal of a user.
+  CREATE TABLE audit_events (
+    id INTEGER PRIMARY KEY,
+    happened_at INTEGER NOT NULL,
+    event TEXT NOT NULL,
+    actor_id TEXT,
+    subject_id TEXT,
+    client_address TEXT
+  ) STRICT;
+  CREATE INDEX audit_events_by_time ON audit_events (happened_at);
+  `
+];

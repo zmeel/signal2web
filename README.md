@@ -8,12 +8,12 @@ their own Signal account.
 
 ## Status
 
-Under construction. **There is nothing useful to run yet.**
+Under construction. Accounts work, but **there are no messages yet.**
 
 | Phase | Result                                               | State   |
 | ----- | ---------------------------------------------------- | ------- |
 | 0     | Threat model, project skeleton, automated checks     | Done    |
-| 1     | Passkeys, invites, recovery, sessions                | Planned |
+| 1     | Passkeys, invites, recovery, sessions                | Done    |
 | 2     | Encrypted storage and user isolation, on fake data   | Planned |
 | 3     | Chat interface, on fake data                         | Planned |
 | 4     | Archive, deletion, disappearing messages             | Planned |
@@ -43,31 +43,75 @@ Starting Docker with `sudo` is fine. The app inside the container still runs as 
 ordinary user (ID 10001), and refuses to start as root. Do not add your own
 account to a `docker` group to avoid `sudo`: that group amounts to root access.
 
+Create the data folder and give it to the app's user. There is no need to create
+that user on the machine itself.
+
+```bash
+sudo mkdir -p app-data
+```
+
+```bash
+sudo chown 10001:10001 app-data
+```
+
+```bash
+sudo chmod 700 app-data
+```
+
+Create your settings, then edit `.env`. `ORIGIN` must be the exact HTTPS address
+that users will open; passkeys are tied to it, so changing it later makes every
+existing passkey useless.
+
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`, then:
-
 ```bash
-sudo docker compose up -d --build
+sudo docker compose up -d --build --wait
 ```
 
-The app listens only on the machine itself, at `http://127.0.0.1:3000`. To make
-it reachable for users, put an HTTPS reverse proxy of your choice in front of it.
+Create the first administrator. This prints a link that works once, for three days:
+
+```bash
+sudo docker compose exec app node src/cli/create-invite.ts admin
+```
+
+Administrators invite everyone else from the **Users** page.
+
+The app listens only on the machine itself, at `http://127.0.0.1:3000`. Put an
+HTTPS reverse proxy of your choice in front of it. The proxy must pass on the
+`Origin` header, and must not cache or modify responses.
+
+### Losing access
+
+| Lost                           | What to do                                             | Stored messages        |
+| ------------------------------ | ------------------------------------------------------ | ---------------------- |
+| A passkey                      | Sign in with another passkey, or use the recovery code | Kept                   |
+| Passkeys and recovery code     | An administrator resets the account                    | **Lost**               |
+| Access for every administrator | Run the command below on the server                    | **Lost** for that user |
+
+```bash
+sudo docker compose exec app node src/cli/create-invite.ts reset "User name"
+```
 
 ## Development
 
 Requires Node.js 26.
 
-| Command                             | Purpose                                    |
-| ----------------------------------- | ------------------------------------------ |
-| `npm ci`                            | Install the exact dependencies             |
-| `npm run dev`                       | Start a development server                 |
-| `npm run check`                     | Type checks                                |
-| `npm run lint`                      | Formatting and code rules                  |
-| `npm test`                          | Unit tests                                 |
-| `npm run build && npm run test:e2e` | Browser tests against the production build |
+| Command            | Purpose                                       |
+| ------------------ | --------------------------------------------- |
+| `npm ci`           | Install the exact dependencies                |
+| `npm run dev`      | Start a development server                    |
+| `npm run check`    | Type checks                                   |
+| `npm run lint`     | Formatting and code rules                     |
+| `npm test`         | Unit tests                                    |
+| `npm run test:e2e` | Browser tests; start the test container first |
+
+The browser tests run against the real container, with throw-away data:
+
+```bash
+ORIGIN=http://localhost:4173 docker compose -f compose.yaml -f tests/e2e/compose.yaml up --build --wait
+```
 
 Functions have at most 20 lines. ESLint enforces this, and it cannot be switched
 off in a file. Comments explain why, not what. Never commit real phone numbers,

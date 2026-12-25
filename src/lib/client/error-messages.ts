@@ -1,0 +1,31 @@
+import { ApiError, type ApiErrorCode } from './api.ts';
+import { WrongSecretError } from './keys/key-pair.ts';
+
+const messages: Record<ApiErrorCode, string> = {
+  invalid_request: 'That did not work. Reload the page and try again.',
+  sign_in_required: 'Your session has ended. Sign in again.',
+  sign_in_failed: 'That passkey was not accepted.',
+  recent_sign_in_required: 'Confirm with your passkey to continue.',
+  forbidden: 'You are not allowed to do that.',
+  invite_invalid: 'This invite is not valid. It may have expired or been used already.',
+  recovery_failed: 'That recovery code was not accepted.',
+  not_found: 'That no longer exists. Reload the page.',
+  name_taken: 'Someone else already uses that name. Choose another one.',
+  last_passkey: 'This is your only passkey. Add another one before removing it.',
+  own_account: 'You cannot do this to your own account.',
+  too_many_requests: 'Too many attempts. Wait a few minutes and try again.',
+  unavailable: 'The server cannot be reached. Check your connection and try again.'
+};
+
+/** Browsers report every cancelled or timed-out passkey prompt with these names. */
+const cancelled = new Set(['NotAllowedError', 'AbortError']);
+
+export function describeFailure(error: unknown): string {
+  if (error instanceof ApiError) return messages[error.code];
+  if (error instanceof WrongSecretError) return 'That is not correct. Check it and try again.';
+  if (error instanceof Error) {
+    if (cancelled.has(error.name)) return 'The passkey request was cancelled. Try again.';
+    if (error.name === 'InvalidStateError') return 'This device already has a passkey for you.';
+  }
+  return 'Something went wrong. Try again.';
+}

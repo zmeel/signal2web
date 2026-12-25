@@ -1,0 +1,64 @@
+import { redirect, type RequestEvent } from '@sveltejs/kit';
+import { findSession } from '../accounts/sessions.ts';
+import type { AppContext } from '../app-context.ts';
+import { RequestError } from '../request-error.ts';
+import { rateLimitKey } from '../security/client-address.ts';
+import type { RateLimit } from '../security/rate-limits.ts';
+import { checkAccess, isForgedRequest } from './access-rules.ts';
+import { errorResponse } from './error-response.ts';
+import { readSessionToken } from './session-cookie.ts';
+
+/** Fills in event.locals. Returns a response only when the request must stop here. */
+export async function guardRequest(
+  event: RequestEvent,
+  context: AppContext
+): Promise<Response | undefined> {
+  identifyClient(event, context);
+  const { locals, route, request } = event;
+  const wait = await secondsToWait(event);
+  if (wait > 0) return tooManyRequests(wait);
+  if (isForgedRequest(request, context.config.origin)) {
+    return errorResponse(new RequestError('forbidden'));
+  }
+  // Unknown addresses have no route and simply end in "not found".
+  if (route.id === null) return undefined;
+  const access = checkAccess(route.id, locals.session);
+  if (access === 'forbidden') return errorResponse(new RequestError('forbidden'));
+  return access === 'sign_in_required' ? askToSignIn(event) : undefined;
+}
+
+function identifyClient(
+  { locals, request, cookies, getClientAddress }: RequestEvent,
+  context: AppContext
+): void {
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  const { trustedProxies } = context.config;
+  locals.context = context;
+  locals.clientAddress = trustedProxies.resolveClient(getClientAddress(), forwardedFor);
+  const token = readSessionToken(cookies);
+  locals.session = token ? findSession(context.database, token) : undefined;
+}
+
+async function secondsToWait({ locals, route }: RequestEvent): Promise<number> {
+  const address = rateLimitKey(locals.clientAddress);
+  const checks: [RateLimit, string][] = [['address', address]];
+  if (route.id?.startsWith('/api/auth/')) checks.push(['authentication', address]);
+  if (route.id?.startsWith('/api/auth/recovery/')) checks.push(['recovery', address]);
+  if (locals.session) checks.push(['account', locals.session.user.id]);
+  const { rateLimits } = locals.context;
+  const waits = await Promise.all(checks.map((check) => rateLimits.secondsToWait(...check)));
+  return Math.max(...waits);
+}
+
+function tooManyRequests(seconds: number): Response {
+  const response = errorResponse(new RequestError('too_many_requests'));
+  response.headers.set('Retry-After', String(seconds));
+  return response;
+}
+
+function askToSignIn({ route, isDataRequest }: RequestEvent): Response {
+  if (route.id?.startsWith('/api/')) return errorResponse(new RequestError('sign_in_required'));
+  // In-app navigation needs SvelteKit's own redirect format.
+  if (isDataRequest) redirect(303, '/login');
+  return new Response(null, { status: 303, headers: { location: '/login' } });
+}

@@ -13,6 +13,13 @@ services:
     mem_limit: 1g
     environment:
       ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    volumes:
+      # A missing folder is an error, because Docker would create it owned by root.
+      - type: bind
+        source: ${DATA_ROOT:-.}/app-data
+        target: /data
+        bind: { create_host_path: false }
     ports:
       # Loopback only: reachable for a proxy on this machine, not from the network.
       - '127.0.0.1:${APP_PORT:-3000}:3000'

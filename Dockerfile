@@ -17,6 +17,9 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
+# The invite command runs from source: Node.js executes TypeScript directly.
+COPY --from=build /app/src/cli ./src/cli
+COPY --from=build /app/src/lib/server ./src/lib/server
 USER 10001:10001
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

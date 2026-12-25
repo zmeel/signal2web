@@ -1,5 +1,19 @@
+import type { AppContext } from '#lib/server/app-context.ts';
+import type { Session } from '#lib/server/accounts/sessions.ts';
+
 declare global {
-  namespace App {}
+  namespace App {
+    interface Locals {
+      context: AppContext;
+      clientAddress: string;
+      session: Session | undefined;
+    }
+
+    interface Error {
+      message: string;
+      errorId?: string;
+    }
+  }
 }
 
 export {};

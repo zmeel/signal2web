@@ -1,0 +1,26 @@
+/**
+ * The only way this app writes logs. Fields are limited to technical facts, so
+ * message content, names and secrets have no place to end up by accident.
+ */
+interface LogFields {
+  errorId?: string;
+  errorName?: string;
+  /** Code locations only; the error's message could quote private data. */
+  errorLocation?: string[];
+  route?: string;
+}
+
+export type LogEvent = 'started' | 'request_failed';
+
+export function log(event: LogEvent, fields: LogFields = {}): void {
+  const entry = { time: new Date().toISOString(), event, ...fields };
+  process.stdout.write(`${JSON.stringify(entry)}\n`);
+}
+
+/** Keeps the "at …" lines of a stack trace and drops the message above them. */
+export function describeError(error: unknown): LogFields {
+  if (!(error instanceof Error)) return { errorName: typeof error };
+  const lines = error.stack?.split('\n').map((line) => line.trim()) ?? [];
+  const errorLocation = lines.filter((line) => /^at .+:\d+:\d+\)?$/.test(line)).slice(0, 8);
+  return { errorName: error.name, errorLocation };
+}

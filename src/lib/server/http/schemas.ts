@@ -1,0 +1,94 @@
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
+import { z } from 'zod';
+
+const base64Url = z
+  .string()
+  .regex(/^[\w-]*$/)
+  .max(100_000);
+
+function bytes(length: number): z.ZodType<Uint8Array> {
+  return base64Url
+    .transform((text) => new Uint8Array(Buffer.from(text, 'base64url')))
+    .refine((value) => value.length === length);
+}
+
+const token = z.string().regex(/^[\w-]{43}$/);
+/** A 24-byte nonce, the 32-byte private key and a 16-byte authentication tag. */
+const keyWrap = bytes(72);
+
+const label = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  // Control and invisible formatting characters could make two names look the same.
+  .regex(/^[^\p{C}]+$/u)
+  .transform((text) => text.normalize('NFC'));
+
+export const inviteToken = z.object({ token });
+export const inviteStart = z.object({ token, name: label });
+export const recoveryStart = z.object({ verifier: token });
+
+export const recoveryKeys = z.object({ verifier: token, wrap: keyWrap });
+export const passphraseKeys = z.object({ salt: bytes(16), wrap: keyWrap });
+
+/**
+ * Checks the parts of a WebAuthn response that matter to us; the library verifies
+ * the content. Extension results are dropped, because they are the one place where
+ * a browser could accidentally include the secret that unlocks a user's history.
+ */
+const credential = {
+  id: base64Url,
+  rawId: base64Url,
+  type: z.literal('public-key')
+};
+
+const transport = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
+
+const registration = z
+  .object({
+    ...credential,
+    response: z.object({
+      clientDataJSON: base64Url,
+      attestationObject: base64Url,
+      transports: z.array(transport).optional().catch(undefined)
+    })
+  })
+  .transform((value) => ({ ...value, clientExtensionResults: {} }) as RegistrationResponseJSON);
+
+const authentication = z
+  .object({
+    ...credential,
+    response: z.object({
+      clientDataJSON: base64Url,
+      authenticatorData: base64Url,
+      signature: base64Url,
+      userHandle: base64Url.optional()
+    })
+  })
+  .transform((value) => ({ ...value, clientExtensionResults: {} }) as AuthenticationResponseJSON);
+
+const newPasskey = {
+  registration,
+  passkeyName: label,
+  passkeyWrap: keyWrap.nullable()
+};
+
+const enrolment = z
+  .object({
+    ...newPasskey,
+    publicKey: bytes(32),
+    recovery: recoveryKeys,
+    passphrase: passphraseKeys.nullable()
+  })
+  // Otherwise the recovery code would be the only way to read messages.
+  .refine((keys) => keys.passkeyWrap !== null || keys.passphrase !== null);
+
+export type Enrolment = z.infer<typeof enrolment>;
+
+export const inviteCompletion = z.object({ token, name: label, enrolment });
+export const recoveryCompletion = z.object({ verifier: token, enrolment });
+export const signIn = z.object({ authentication });
+export const passkeyAddition = z.object(newPasskey);
+export const newInvite = z.object({ isAdmin: z.boolean() });
+export const userChange = z.object({ isDisabled: z.boolean() });

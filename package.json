@@ -11,7 +11,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "vite dev",
+    "dev": "ORIGIN=http://localhost:5173 DATA_DIR=app-data vite dev",
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "prettier --check . && eslint .",
@@ -20,6 +20,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "ipaddr.js": "2.5.0",
+    "libsodium-wrappers-sumo": "0.9.0",
+    "rate-limiter-flexible": "11.9.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

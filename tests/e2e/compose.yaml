@@ -1,0 +1,15 @@
+# Runs the real, hardened container with throw-away data:
+#   docker compose -f compose.yaml -f tests/e2e/compose.yaml up --build --wait
+name: signal2web-e2e
+
+services:
+  app:
+    environment:
+      ORIGIN: http://localhost:4173
+      # Lets each test pretend to be a different visitor, with its own rate limits.
+      TRUSTED_PROXIES: 0.0.0.0/0
+    ports: !override
+      - '127.0.0.1:4173:3000'
+    volumes: !override []
+    tmpfs:
+      - /data:size=64m,mode=0700,uid=10001,gid=10001
