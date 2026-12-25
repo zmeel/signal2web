@@ -1,14 +1,25 @@
-import type { ChatDetails, LiveMessage, MessageContent } from '../../shared/messages.ts';
+import type { ChatDetails, MessageContent, Quote } from '../../shared/messages.ts';
 import { findPublicKey } from '../accounts/key-wraps.ts';
 import type { AppContext } from '../app-context.ts';
 import { sealForUser } from '../security/sealing.ts';
 import { createId } from '../security/tokens.ts';
 import type { IncomingMessage } from '../signal/gateway.ts';
 import { inTransaction } from '../storage/database.ts';
-import { receiveAttachment, type ReceivedAttachment } from './attachment-intake.ts';
-import { insertAttachment } from './attachments.ts';
-import { findChat, findChatIdByAddress, saveChat, type ChatUpdate } from './chats.ts';
-import { insertMessage, isKnownMessage, toSealedMessage, type NewMessage } from './messages.ts';
+import {
+  discardAttachments,
+  receiveAttachments,
+  type ReceivedAttachment
+} from './attachment-intake.ts';
+import { findChatIdByAddress, saveChat } from './chats.ts';
+import { chatFingerprint, messageFingerprint } from './fingerprints.ts';
+import { findMessageId } from './messages.ts';
+import { publishChange, storeMessage } from './store-message.ts';
+
+/** Who receives a message, and with which key it has to be sealed. */
+interface Recipient {
+  readonly userId: string;
+  readonly publicKey: Uint8Array;
+}
 
 /** Seals a message for its owner, stores it and shows it on the owner's open pages. */
 export async function receiveMessage(
@@ -16,114 +27,95 @@ export async function receiveMessage(
   userId: string,
   incoming: IncomingMessage
 ): Promise<void> {
-  const { database, liveUpdates } = context;
-  const publicKey = findPublicKey(database, userId);
+  const publicKey = findPublicKey(context.database, userId);
   if (!publicKey) return;
-  const fingerprint = fingerprintMessage(context, userId, incoming);
-  if (!isKnownMessage(database, userId, fingerprint)) {
-    const attachments = await receiveAttachments(context, userId, incoming);
-    const chat = describeChat(context, userId, publicKey, incoming);
-    const message = describeMessage(chat, publicKey, incoming, attachments, fingerprint);
-    liveUpdates.publish(userId, await storeOrCleanUp(context, chat, message, attachments));
+  const fingerprint = fingerprintOf(context, userId, incoming);
+  if (!findMessageId(context.database, userId, fingerprint)) {
+    await storeIncoming(context, { userId, publicKey }, incoming);
   }
   // Only now, because until the message is stored this is the only copy.
-  await deleteOriginals(context, incoming);
+  for (const { id } of incoming.attachments) await context.signal.deleteAttachment(id);
 }
 
-async function storeOrCleanUp(
+function fingerprintOf(
   context: AppContext,
-  chat: ChatUpdate,
-  message: NewMessage,
-  attachments: ReceivedAttachment[]
-): Promise<LiveMessage> {
+  userId: string,
+  { chat, author, sentAt }: Pick<IncomingMessage, 'chat' | 'author' | 'sentAt'>
+): Uint8Array {
+  return messageFingerprint(context, userId, chat.address, { author: author?.address, sentAt });
+}
+
+async function storeIncoming(
+  context: AppContext,
+  recipient: Recipient,
+  incoming: IncomingMessage
+): Promise<void> {
+  const { userId } = recipient;
+  const attachments = await receiveAttachments(context, userId, incoming.attachments);
   try {
-    return store(context, chat, message, attachments);
+    const { chatId, messageId } = inTransaction(context.database, () =>
+      saveChatAndMessage(context, recipient, incoming, attachments)
+    );
+    publishChange(context, userId, chatId, messageId);
   } catch (error) {
-    await deleteFiles(context, attachments);
+    await discardAttachments(context, attachments);
     throw error;
   }
 }
 
-function fingerprintMessage(
-  { masterKey }: AppContext,
-  userId: string,
-  { chat, author, sentAt }: IncomingMessage
-): Uint8Array {
-  const parts = [userId, chat.address, author?.address ?? '', sentAt];
-  return masterKey.fingerprint('message', ...parts);
+function saveChatAndMessage(
+  context: AppContext,
+  { userId, publicKey }: Recipient,
+  incoming: IncomingMessage,
+  attachments: ReceivedAttachment[]
+): { chatId: string; messageId: string } {
+  const chatId = saveChatOf(context, { userId, publicKey }, incoming.chat);
+  const messageId = storeMessage(context.database, {
+    userId,
+    chatId,
+    publicKey,
+    fingerprint: fingerprintOf(context, userId, incoming),
+    sentAt: incoming.sentAt,
+    content: describeContent(context, userId, incoming, attachments),
+    files: attachments.flatMap(({ record }) => record ?? [])
+  });
+  return { chatId, messageId };
 }
 
-async function receiveAttachments(
+function saveChatOf(
+  context: AppContext,
+  { userId, publicKey }: Recipient,
+  chat: IncomingMessage['chat']
+): string {
+  const fingerprint = chatFingerprint(context, userId, chat.address);
+  const id = findChatIdByAddress(context.database, userId, fingerprint) ?? createId();
+  const details: ChatDetails = { ...chat, chatId: id };
+  const sealed = sealForUser(publicKey, details);
+  saveChat(context.database, { id, userId, fingerprint, sealed });
+  return id;
+}
+
+function describeContent(
   context: AppContext,
   userId: string,
-  { attachments }: IncomingMessage
-): Promise<ReceivedAttachment[]> {
-  const received: ReceivedAttachment[] = [];
-  // One by one, so memory use stays low and the storage limit is counted correctly.
-  for (const attachment of attachments) {
-    received.push(await receiveAttachment(context, userId, attachment));
-  }
-  return received;
-}
-
-function describeChat(
-  { database, masterKey }: AppContext,
-  userId: string,
-  publicKey: Uint8Array,
-  { chat, sentAt }: IncomingMessage
-): ChatUpdate {
-  const fingerprint = masterKey.fingerprint('chat', userId, chat.address);
-  const id = findChatIdByAddress(database, userId, fingerprint) ?? createId();
-  const details: ChatDetails = { chatId: id, ...chat };
-  const sealed = sealForUser(publicKey, details);
-  return { id, userId, fingerprint, sealed, lastMessageAt: sentAt };
-}
-
-function describeMessage(
-  { id: chatId, userId }: ChatUpdate,
-  publicKey: Uint8Array,
-  { author, text, sentAt }: IncomingMessage,
-  attachments: ReceivedAttachment[],
-  fingerprint: Uint8Array
-): NewMessage {
-  const id = createId();
-  const content: MessageContent = {
-    chatId,
-    messageId: id,
-    ...(author && { authorName: author.name }),
-    text,
-    attachments: attachments.map((attachment) => attachment.content)
+  { chat, author, text, quote }: IncomingMessage,
+  attachments: ReceivedAttachment[]
+): Omit<MessageContent, 'chatId' | 'messageId'> {
+  const content = { text, attachments: attachments.map((attachment) => attachment.content) };
+  return {
+    ...content,
+    ...(author && { author }),
+    ...(quote && { quote: describeQuote(context, userId, { chat, ...quote }) })
   };
-  return { id, userId, chatId, fingerprint, sentAt, sealed: sealForUser(publicKey, content) };
 }
 
-function store(
-  { database }: AppContext,
-  chat: ChatUpdate,
-  message: NewMessage,
-  attachments: ReceivedAttachment[]
-): LiveMessage {
-  return inTransaction(database, () => {
-    saveChat(database, chat);
-    insertMessage(database, message);
-    for (const { stored } of attachments) {
-      if (stored) insertAttachment(database, message.id, stored);
-    }
-    const saved = findChat(database, chat.userId, chat.id);
-    if (!saved) throw new Error('The chat was not stored');
-    return { chat: saved, message: toSealedMessage(message) };
-  });
-}
-
-async function deleteFiles(
-  { attachmentFiles }: AppContext,
-  attachments: ReceivedAttachment[]
-): Promise<void> {
-  for (const { stored } of attachments) {
-    if (stored) await attachmentFiles.delete(stored.userId, stored.id);
-  }
-}
-
-async function deleteOriginals({ signal }: AppContext, incoming: IncomingMessage): Promise<void> {
-  for (const { id } of incoming.attachments) await signal.deleteAttachment(id);
+function describeQuote(
+  context: AppContext,
+  userId: string,
+  quoted: Pick<IncomingMessage, 'chat' | 'author' | 'sentAt' | 'text'>
+): Quote {
+  const { author, text, sentAt } = quoted;
+  const fingerprint = fingerprintOf(context, userId, quoted);
+  const messageId = findMessageId(context.database, userId, fingerprint);
+  return { text, sentAt, ...(author && { author }), ...(messageId && { messageId }) };
 }

@@ -24,6 +24,16 @@ export async function callApi<Result = unknown>(
     init.body = JSON.stringify(body);
     init.headers = { 'content-type': 'application/json' };
   }
+  return request(path, init);
+}
+
+/** Sends a file as it is; the browser streams it, so its size does not matter much. */
+export function uploadFile<Result>(path: string, file: File): Promise<Result> {
+  const headers = { 'content-type': 'application/octet-stream' };
+  return request(path, { method: 'POST', credentials: 'same-origin', headers, body: file });
+}
+
+async function request<Result>(path: string, init: RequestInit): Promise<Result> {
   const response = await fetch(path, init).catch(() => undefined);
   const result: unknown = await response?.json().catch(() => undefined);
   if (response?.ok) return result as Result;

@@ -1,15 +1,22 @@
-import { endpointWithoutInput, requireSession } from '#lib/server/http/endpoint.ts';
-import { pagePosition } from '#lib/server/http/schemas.ts';
-import { findChat } from '#lib/server/messaging/chats.ts';
+import { endpoint, endpointWithoutInput, requireSession } from '#lib/server/http/endpoint.ts';
+import { requestedPosition } from '#lib/server/http/message-page.ts';
+import { outgoingMessage } from '#lib/server/http/schemas.ts';
+import { requireChat } from '#lib/server/messaging/chats.ts';
 import { listMessages } from '#lib/server/messaging/messages.ts';
-import { RequestError } from '#lib/server/request-error.ts';
+import { sendMessage } from '#lib/server/messaging/send-message.ts';
 import type { RequestHandler } from './$types';
+
+const pageSize = 50;
 
 export const GET: RequestHandler = endpointWithoutInput((event) => {
   const { user } = requireSession(event);
   const { database } = event.locals.context;
-  const position = pagePosition.safeParse(event.url.searchParams.get('before') ?? undefined);
-  if (!position.success) throw new RequestError('invalid_request');
-  if (!findChat(database, user.id, event.params.id)) throw new RequestError('not_found');
-  return listMessages(database, user.id, event.params.id, position.data);
+  const { id: chatId } = requireChat(database, user.id, event.params.id);
+  const before = requestedPosition(event);
+  return listMessages(database, user.id, { chatId, before, size: pageSize });
+});
+
+export const POST: RequestHandler = endpoint(outgoingMessage, (event, message) => {
+  const { user } = requireSession(event);
+  return sendMessage(event.locals.context, user.id, event.params.id, message);
 });

@@ -15,6 +15,9 @@ const messages: Record<ApiErrorCode, string> = {
   last_passkey: 'This is your only passkey. Add another one before removing it.',
   own_account: 'You cannot do this to your own account.',
   already_linked: 'A Signal account is already linked.',
+  too_large: 'That is too large. A file can be at most 100 MB.',
+  storage_full: 'Your storage on this server is full.',
+  send_failed: 'Signal did not accept this. Try again later.',
   too_many_requests: 'Too many attempts. Wait a few minutes and try again.',
   unavailable: 'The server cannot be reached. Check your connection and try again.'
 };

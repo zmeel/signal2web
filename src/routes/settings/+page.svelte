@@ -3,6 +3,7 @@
   import ActivityList from '#lib/components/ActivityList.svelte';
   import PasskeySettings from './PasskeySettings.svelte';
   import SessionSettings from './SessionSettings.svelte';
+  import ThemeSettings from './ThemeSettings.svelte';
   import UnlockSettings from './UnlockSettings.svelte';
   import type { PageProps } from './$types';
 
@@ -12,6 +13,7 @@
 <AppPage title="Settings">
   <PasskeySettings passkeys={data.passkeys} />
   <UnlockSettings />
+  <ThemeSettings />
   <SessionSettings sessions={data.sessions} currentId={data.currentSessionId} />
   <section class="card stack" aria-labelledby="activity-title">
     <h2 id="activity-title">Recent activity</h2>

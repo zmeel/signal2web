@@ -32,9 +32,31 @@ export async function respond(run: () => unknown): Promise<Response> {
   }
 }
 
+/** Far more than any JSON request needs; only file uploads, which are streamed, are larger. */
+const maximumJsonSize = 512 * 1024;
+
+async function readSmallBody(request: Request): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > maximumJsonSize) throw new RequestError('invalid_request');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 async function parseBody<Input>(request: Request, schema: z.ZodType<Input>): Promise<Input> {
   const isJson = request.headers.get('content-type')?.startsWith('application/json');
-  const body: unknown = isJson ? await request.json().catch(() => undefined) : undefined;
+  const body: unknown = isJson ? parseJson(await readSmallBody(request)) : undefined;
   const result = schema.safeParse(body);
   if (!result.success) throw new RequestError('invalid_request');
   return result.data;

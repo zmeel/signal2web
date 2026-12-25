@@ -12,8 +12,10 @@ FROM base AS runtime
 # The running app never installs packages, so package managers are only extra risk.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /opt/yarn* \
     /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/corepack
+# Only uploads may be large; the app itself limits everything else much further.
 # Open pages keep a connection, so waiting for all of them would delay every restart.
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=3
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 SHUTDOWN_TIMEOUT=3 \
+    BODY_SIZE_LIMIT=101M
 # Files stay owned by root, so the app cannot change its own code.
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules

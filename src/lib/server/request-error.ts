@@ -12,6 +12,9 @@ const statusByCode = {
   last_passkey: 409,
   own_account: 409,
   already_linked: 409,
+  too_large: 413,
+  storage_full: 507,
+  send_failed: 502,
   too_many_requests: 429
 } as const;
 

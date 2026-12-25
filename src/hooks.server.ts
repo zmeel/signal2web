@@ -7,6 +7,7 @@ import { SignalConnections } from '#lib/server/messaging/signal-connections.ts';
 import { describeError, log } from '#lib/server/logger.ts';
 import { refuseRoot } from '#lib/server/security/process-user.ts';
 import { createId } from '#lib/server/security/tokens.ts';
+import { toTheme } from '#lib/shared/theme.ts';
 import { scheduleHousekeeping } from '#lib/server/storage/housekeeping.ts';
 
 let context: AppContext;
@@ -24,7 +25,9 @@ export const init: ServerInit = () => {
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.connections = connections;
   const refusal = await guardRequest(event, context);
-  const response = refusal ?? (await resolve(event));
+  const theme = toTheme(event.cookies.get('theme'));
+  const transformPageChunk = ({ html }: { html: string }) => html.replace('%theme%', theme);
+  const response = refusal ?? (await resolve(event, { transformPageChunk }));
   applySecurityHeaders(response.headers);
   return response;
 };

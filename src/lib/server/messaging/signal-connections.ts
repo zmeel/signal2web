@@ -1,7 +1,8 @@
 import type { AppContext } from '../app-context.ts';
 import { describeError, log } from '../logger.ts';
 import { inTransaction } from '../storage/database.ts';
-import type { IncomingMessage } from '../signal/gateway.ts';
+import type { IncomingEvent } from '../signal/gateway.ts';
+import { receiveReaction } from './react.ts';
 import { receiveMessage } from './receive-message.ts';
 import {
   deleteSignalAccount,
@@ -49,8 +50,8 @@ export class SignalConnections {
   }
 
   #connect({ userId, number }: SignalAccount): void {
-    const receive = (message: IncomingMessage) => {
-      connection.queue = connection.queue.then(() => this.#receive(userId, message));
+    const receive = (event: IncomingEvent) => {
+      connection.queue = connection.queue.then(() => this.#receive(userId, event));
     };
     // One can remain after a reset from the command line, which runs outside this process.
     this.#connections.get(userId)?.stop();
@@ -60,9 +61,10 @@ export class SignalConnections {
   }
 
   /** One bad message must not stop the ones behind it. */
-  async #receive(userId: string, message: IncomingMessage): Promise<void> {
+  async #receive(userId: string, event: IncomingEvent): Promise<void> {
     try {
-      await receiveMessage(this.#context, userId, message);
+      if (event.type === 'message') await receiveMessage(this.#context, userId, event.message);
+      else receiveReaction(this.#context, userId, event.reaction);
     } catch (error) {
       log('message_failed', describeError(error));
     }

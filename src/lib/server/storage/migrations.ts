@@ -123,5 +123,35 @@ export const migrations: readonly string[] = [
   ) STRICT;
   CREATE INDEX attachments_by_user ON attachments (user_id);
   CREATE INDEX attachments_by_message ON attachments (message_id);
+  `,
+  `
+  -- Until now only invented demo chats existed. Removing them allows a better format
+  -- for stored messages without having to support the old one forever.
+  DELETE FROM signal_accounts;
+
+  -- Messages up to this time count as read.
+  ALTER TABLE chats ADD COLUMN read_until INTEGER NOT NULL DEFAULT 0;
+
+  -- For going through all chats at once, which searching does.
+  CREATE INDEX messages_by_user ON messages (user_id, sent_at DESC, id DESC);
+
+  CREATE TABLE reactions (
+    message_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    author_fingerprint BLOB NOT NULL,
+    sealed BLOB NOT NULL,
+    -- One reaction per person: a new one replaces the previous one.
+    PRIMARY KEY (message_id, author_fingerprint),
+    FOREIGN KEY (message_id, user_id) REFERENCES messages (id, user_id) ON DELETE CASCADE
+  ) STRICT;
+
+  -- Encrypted files waiting to be sent with a message.
+  CREATE TABLE uploads (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES signal_accounts (user_id) ON DELETE CASCADE,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX uploads_by_user ON uploads (user_id);
   `
 ];

@@ -3,21 +3,14 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { decryptFile } from '../../src/lib/client/messages/attachments.ts';
-import { openChat, openMessage } from '../../src/lib/client/messages/open-sealed.ts';
-import type { AppContext } from '../../src/lib/server/app-context.ts';
+import { openChat } from '../../src/lib/client/messages/open-sealed.ts';
 import { listChats } from '../../src/lib/server/messaging/chats.ts';
-import { listMessages } from '../../src/lib/server/messaging/messages.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import { encodeBytes } from '../../src/lib/server/http/encoding.ts';
 import { createFileKey, encryptFile } from '../../src/lib/server/security/sealing.ts';
-import { addLinkedUser, createTestApp, type LinkedUser } from './support/app.ts';
+import { addLinkedUser, createTestApp } from './support/app.ts';
 import { gatewayWithFiles, incoming, incomingFile } from './support/incoming.ts';
-
-async function readBack({ database }: AppContext, { id, keyPair }: LinkedUser) {
-  const chats = await Promise.all(listChats(database, id).map((chat) => openChat(chat, keyPair)));
-  const sealed = chats.flatMap(({ chatId }) => listMessages(database, id, chatId).messages);
-  return { chats, messages: await Promise.all(sealed.map((one) => openMessage(one, keyPair))) };
-}
+import { readBack } from './support/read-back.ts';
 
 /** Everything the app wrote to disk, as one searchable text. */
 function readDisk(directory: string): string {
@@ -34,7 +27,7 @@ test('the owner can open a stored message', async () => {
   await receiveMessage(context, alice.id, incoming({ text: 'Grüße 👋' }));
   const { chats, messages } = await readBack(context, alice);
   expect(chats).toMatchObject([{ title: 'Mira Test', address: 'mira', kind: 'direct' }]);
-  expect(messages).toMatchObject([{ text: 'Grüße 👋', authorName: 'Mira Test' }]);
+  expect(messages).toMatchObject([{ text: 'Grüße 👋', author: { name: 'Mira Test' } }]);
 });
 
 test('nothing readable reaches the disk', async () => {

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { resetUser } from '../../src/lib/server/accounts/administration.ts';
 import { ownsAttachment } from '../../src/lib/server/messaging/attachments.ts';
-import { findChat, listChats } from '../../src/lib/server/messaging/chats.ts';
+import { listChats, requireChat } from '../../src/lib/server/messaging/chats.ts';
 import { insertMessage, listMessages } from '../../src/lib/server/messaging/messages.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import {
@@ -36,8 +36,8 @@ test('each user sees only their own chats', async () => {
 
 test('knowing the ID of a chat or attachment does not give access', async () => {
   const { database, alice, bob, chatId } = await setUp();
-  expect(findChat(database, bob.id, chatId)).toBeUndefined();
-  expect(listMessages(database, bob.id, chatId).messages).toEqual([]);
+  expect(() => requireChat(database, bob.id, chatId)).toThrow(/not_found/);
+  expect(listMessages(database, bob.id, { chatId, size: 50 }).messages).toEqual([]);
   const { id } = queryOne<{ id: string }>(database, 'SELECT id FROM attachments') ?? { id: '' };
   expect(ownsAttachment(database, alice.id, id)).toBe(true);
   expect(ownsAttachment(database, bob.id, id)).toBe(false);

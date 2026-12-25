@@ -1,19 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { enrol } from './support/accounts.ts';
+import { chatButton, message, openChat, openDemo } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
-async function openDemo(page: Page): Promise<void> {
-  await enrol(page, createInviteOnServer('admin'));
-  await page.getByRole('button', { name: 'Add demo chats' }).click();
-  await expect(page.getByRole('button', { name: 'Weekend hikers' })).toBeVisible();
+async function unlockAgain(page: Page): Promise<void> {
+  await page.reload();
+  await page.getByRole('button', { name: 'Unlock with passkey' }).click();
 }
 
 test('shows messages and saves an attachment', async ({ page }) => {
   await openDemo(page);
-  await page.getByRole('button', { name: 'Weekend hikers' }).click();
-  await expect(page.getByText('Here is the packing list.')).toBeVisible();
+  await openChat(page, 'Weekend hikers');
+  await expect(message(page, 'Chocolate is the important part.')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save packing-list.txt' }).click();
   const file = await download;
@@ -21,44 +21,53 @@ test('shows messages and saves an attachment', async ({ page }) => {
   expect(await readFile(await file.path(), 'utf8')).toContain('Chocolate');
 });
 
-test('a new message appears without reloading', async ({ page }) => {
+test('a new message appears without reloading', async ({ page, isMobile }) => {
   await openDemo(page);
-  await page.getByRole('button', { name: 'Mira Demo' }).click();
-  await expect(page.getByText('Did you find the tent?')).toBeVisible();
+  await openChat(page, 'Mira Demo');
+  if (isMobile) await page.getByRole('button', { name: 'Back to chats' }).click();
   await page.getByRole('button', { name: 'Receive a demo message' }).click();
-  await expect(page.getByText('This message just arrived.')).toBeVisible();
+  await expect(chatButton(page, 'Mira Demo')).toContainText('This message just arrived.');
+  if (isMobile) await openChat(page, 'Mira Demo');
+  await expect(message(page, 'This message just arrived.')).toBeVisible();
 });
 
 test('messages are still there after a reload', async ({ page }) => {
   await openDemo(page);
-  await page.reload();
-  await page.getByRole('button', { name: 'Unlock with passkey' }).click();
-  await page.getByRole('button', { name: 'Mira Demo' }).click();
-  await expect(page.getByText('Yes, it was in the attic.')).toBeVisible();
+  await unlockAgain(page);
+  await openChat(page, 'Mira Demo');
+  await expect(message(page, 'Yes, it was in the attic.')).toBeVisible();
 });
 
 test('the server sends only sealed content', async ({ page }) => {
   await openDemo(page);
   const bodies = await page.evaluate(async () => {
-    const chats = await (await fetch('/api/chats')).text();
-    const { id } = (JSON.parse(chats) as { chats: { id: string }[] }).chats[0] ?? { id: '' };
-    return chats + (await (await fetch(`/api/chats/${id}/messages`)).text());
+    const paths = ['/api/chats', '/api/messages'];
+    return Promise.all(paths.map(async (path) => (await fetch(path)).text()));
   });
-  expect(bodies).toContain('sealed');
-  expect(bodies).not.toMatch(/Mira|hikers|Chocolate|packing/);
+  expect(bodies.join()).toContain('sealed');
+  expect(bodies.join()).not.toMatch(/Mira|hikers|Chocolate|packing|👍/);
 });
 
-test('another user cannot reach chats, messages or attachments', async ({ page, newDevice }) => {
-  const paths: string[] = [];
-  page.on('request', (request) => paths.push(new URL(request.url()).pathname));
-  await openDemo(page);
-  await page.getByRole('button', { name: 'Weekend hikers' }).click();
-  await page.getByRole('button', { name: 'Save packing-list.txt' }).click();
-  const isPrivate = (path: string) => /^\/api\/(chats|attachments)\/./.test(path);
-  await expect.poll(() => paths.filter(isPrivate).length).toBe(2);
+/** Collects addresses under which this page fetches private data. */
+function watchPrivatePaths(page: Page): Set<string> {
+  const paths = new Set<string>();
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'GET' && /^\/api\/(chats|attachments)\/./.test(pathname)) {
+      paths.add(pathname);
+    }
+  });
+  return paths;
+}
 
+test('another user cannot read chats, messages or attachments', async ({ page, newDevice }) => {
+  const paths = watchPrivatePaths(page);
+  await openDemo(page);
+  await openChat(page, 'Joost Demo');
+  await expect(page.getByRole('img', { name: 'sunrise.png' })).toBeVisible();
+  expect(paths.size).toBe(2);
   await enrol(newDevice, createInviteOnServer('admin'));
-  for (const path of paths.filter(isPrivate)) {
+  for (const path of paths) {
     const statusFor = (visitor: Page) =>
       visitor.evaluate(async (address) => (await fetch(address)).status, path);
     expect(await statusFor(page)).toBe(200);
@@ -67,12 +76,31 @@ test('another user cannot reach chats, messages or attachments', async ({ page, 
   await expect(newDevice.getByText('There are no chats yet.')).toBeVisible();
 });
 
+test('another user cannot send, react or mark as read', async ({ page, newDevice }) => {
+  await openDemo(page);
+  await openDemo(newDevice);
+  const chatId = await chatButton(page, 'Mira Demo').getAttribute('data-chat');
+  const target = { author: 'demo-mira', sentAt: 1 };
+  const requests = {
+    messages: { address: 'demo-mira', text: 'Hi', quote: null, attachments: [] },
+    reactions: { address: 'demo-mira', target, emoji: '👍', isRemoved: false },
+    read: { until: 1 }
+  };
+  for (const [action, body] of Object.entries(requests)) {
+    const input = { path: `/api/chats/${chatId}/${action}`, body: JSON.stringify(body) };
+    const status = await newDevice.evaluate(async ({ path, body }) => {
+      const headers = { 'content-type': 'application/json' };
+      return (await fetch(path, { method: 'POST', headers, body })).status;
+    }, input);
+    expect(status).toBe(404);
+  }
+});
+
 test('removing the demo deletes everything', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('button', { name: 'Remove demo chats' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove demo chats' }).click();
   await expect(page.getByText('There are no chats yet.')).toBeVisible();
-  await page.reload();
-  await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+  await unlockAgain(page);
   await expect(page.getByText('There are no chats yet.')).toBeVisible();
 });

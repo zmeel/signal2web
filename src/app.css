@@ -9,9 +9,19 @@
   --accent: light-dark(#1f6f63, #7cc9ba);
   --on-accent: light-dark(#ffffff, #10211e);
   --danger: light-dark(#a3312a, #f0a49d);
+  --own: light-dark(#d9ece6, #24463f);
+  --highlight: light-dark(#ffe9a8, #5d4d12);
   --radius: 0.6rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 *,
@@ -55,7 +65,9 @@ a {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   min-height: 2.75rem;
   border-radius: var(--radius);
@@ -84,7 +96,9 @@ button:disabled {
   cursor: progress;
 }
 
-input:not([type='checkbox']) {
+input:not([type='checkbox']),
+select,
+textarea {
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--control-border);
@@ -146,4 +160,31 @@ input[type='checkbox'] {
 
 .rows > li:first-child {
   border-top: 0;
+}
+
+/* For icons and other secondary actions. */
+button.quiet {
+  border-color: transparent;
+  background: none;
+}
+
+button.quiet:hover {
+  background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+}
+
+/* Only for screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: background-color 120ms;
+  }
 }

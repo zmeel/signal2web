@@ -56,11 +56,12 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 
 ### A sender of malicious messages
 
-| Threat                                             | Control                                                                                        | Phase |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- |
-| Active content in attachments (HTML, SVG, scripts) | Only safe raster image, audio and video types display inline; everything else is download-only | 2, 3  |
-| Misleading names or text                           | Names and text are always rendered as text; control characters are neutralised                 | 3     |
-| Oversized content                                  | Size limits and storage quotas                                                                 | 2     |
+| Threat                                             | Control                                                                                                                                                                                 | Phase |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Active content in attachments (HTML, SVG, scripts) | The browser looks at the content itself, not at the claimed type. Only common picture, audio and video formats that cannot contain scripts are shown; everything else can only be saved | 2, 3  |
+| Misleading names or text                           | Always rendered as text. Control characters and characters that reverse text are removed                                                                                                | 3     |
+| Misleading links                                   | Only `http` and `https` links whose visible host is the real one become clickable. They open separately and do not reveal where they were clicked                                       | 3     |
+| Oversized content                                  | Size limits and storage quotas                                                                                                                                                          | 2     |
 
 ### Someone who steals the database, a disk or a backup
 
@@ -88,7 +89,8 @@ Root controls the machine, so the app **cannot** fully protect against them.
   handle them, misuse the linked Signal device, or serve changed app code that
   steals a user's key at the next unlock.
 - **Always visible to root:** who has an account, timestamps, message sizes,
-  number of messages per chat, and signal-cli's contact data.
+  number of messages and reactions per chat, how
+  far a chat has been read, and signal-cli's contact data.
 
 Use an installation only if you trust the person who runs the server.
 
@@ -142,6 +144,15 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - Voice and video calls, which are not supported.
 
 ## Choices worth explaining
+
+- **Searching happens in the browser.** The server cannot read messages, so the
+  browser fetches and opens all of them once, and keeps them in memory until the page
+  is closed. The first search in a long history therefore takes a while.
+- **The server cannot read whom a chat is with.** When sending, the browser supplies the
+  address, and the server compares its fingerprint with the chat. A mistake can
+  therefore not send a message to somebody else.
+- **Sending needs the server's help.** The server sees a message and its files in
+  memory while it passes them to Signal. On disk they are encrypted at all times.
 
 - **Live updates use server-sent events, not WebSockets.** Updates only travel from
   server to browser. Server-sent events are ordinary requests, so they pass through

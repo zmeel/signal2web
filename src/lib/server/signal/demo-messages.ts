@@ -1,28 +1,88 @@
-import { hour } from '../security/durations.ts';
+import type { Person } from '../../shared/messages.ts';
+import { hour, minute } from '../security/durations.ts';
 import type { IncomingMessage } from './gateway.ts';
 
-/** An invented message; attachments are given as their name and text. */
-export interface DemoMessage extends Omit<IncomingMessage, 'attachments' | 'sentAt'> {
+/** An invented message. Its time is given as an age, so the demo always looks recent. */
+export interface DemoMessage {
+  readonly chat: IncomingMessage['chat'];
+  readonly author: Person | undefined;
   readonly age: number;
-  readonly file?: { readonly name: string; readonly text: string };
+  readonly text: string;
+  readonly quotes?: DemoMessage;
+  readonly file?: 'packing-list.txt' | 'sunrise.png';
+  readonly reactions?: readonly { readonly author: Person | undefined; readonly emoji: string }[];
 }
 
-const mira = { address: 'demo-mira', name: 'Mira Demo' };
-const joost = { address: 'demo-joost', name: 'Joost Demo' };
+const mira: Person = { address: 'demo-mira', name: 'Mira Demo' };
+const joost: Person = { address: 'demo-joost', name: 'Joost Demo' };
+const ana: Person = { address: 'demo-ana', name: 'Ana Demo' };
 const miraChat = { kind: 'direct', address: mira.address, title: mira.name } as const;
-const hikingGroup = { kind: 'group', address: 'demo-hikers', title: 'Weekend hikers' } as const;
+const joostChat = { kind: 'direct', address: joost.address, title: joost.name } as const;
+const hikers = { kind: 'group', address: 'demo-hikers', title: 'Weekend hikers' } as const;
+const bookClub = { kind: 'group', address: 'demo-books', title: 'Book club' } as const;
+
+const tent: DemoMessage = {
+  chat: miraChat,
+  author: mira,
+  age: 26 * hour,
+  text: 'Hi! Did you find the tent?'
+};
+
+const packingList: DemoMessage = {
+  chat: hikers,
+  author: joost,
+  age: 3 * hour,
+  text: 'Here is the packing list.',
+  file: 'packing-list.txt',
+  reactions: [
+    { author: ana, emoji: '👍' },
+    { author: undefined, emoji: '👍' },
+    { author: mira, emoji: '❤️' }
+  ]
+};
+
+const bookRemarks = [
+  'I finished chapter {n} on the train.',
+  'Chapter {n} was slow, but the ending surprised me.',
+  'No spoilers for chapter {n}, please!',
+  'Who has a favourite quote from chapter {n}?'
+];
+
+/** Long enough that older messages have to be fetched while scrolling. */
+const bookMessages = Array.from({ length: 160 }, (_, index): DemoMessage => {
+  const remark = bookRemarks[index % bookRemarks.length] ?? '';
+  const author = [ana, joost, undefined, mira][index % 4];
+  const text = remark.replace('{n}', String(Math.floor(index / 4) + 1));
+  return { chat: bookClub, author, age: (400 - index * 2) * hour, text };
+});
 
 export const demoMessages: readonly DemoMessage[] = [
-  { chat: miraChat, author: mira, age: 26 * hour, text: 'Hi! Did you find the tent?' },
-  { chat: miraChat, author: undefined, age: 25 * hour, text: 'Yes, it was in the attic.' },
+  ...bookMessages,
+  tent,
   {
-    chat: hikingGroup,
-    author: joost,
-    age: 3 * hour,
-    text: 'Here is the packing list.',
-    file: { name: 'packing-list.txt', text: 'Tent\nRain coat\nMap\nChocolate\n' }
+    chat: miraChat,
+    author: undefined,
+    age: 25 * hour,
+    text: 'Yes, it was in the attic.',
+    quotes: tent,
+    reactions: [{ author: mira, emoji: '🎉' }]
   },
-  { chat: hikingGroup, author: mira, age: 2 * hour, text: 'Chocolate is the important part.' }
+  {
+    chat: joostChat,
+    author: joost,
+    age: 5 * hour,
+    text: 'Look at this view! More on https://example.com/sunrise',
+    file: 'sunrise.png'
+  },
+  packingList,
+  {
+    chat: hikers,
+    author: mira,
+    age: 2 * hour,
+    text: 'Chocolate is the important part.',
+    quotes: packingList
+  },
+  { chat: hikers, author: ana, age: 90 * minute, text: 'Agreed. I will bring extra.' }
 ];
 
 export const extraDemoMessage: DemoMessage = {
@@ -31,3 +91,16 @@ export const extraDemoMessage: DemoMessage = {
   age: 0,
   text: 'This message just arrived.'
 };
+
+/** Whoever answers in the given chat. */
+export function findDemoPartner(address: string): Pick<DemoMessage, 'chat'> & { author: Person } {
+  const partners = [
+    { chat: miraChat, author: mira },
+    { chat: joostChat, author: joost },
+    { chat: hikers, author: joost },
+    { chat: bookClub, author: ana }
+  ];
+  const partner = partners.find(({ chat }) => chat.address === address);
+  if (!partner) throw new Error('Unknown demo chat');
+  return partner;
+}

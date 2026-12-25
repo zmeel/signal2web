@@ -1,31 +1,68 @@
 import { createId } from '../security/tokens.ts';
-import { demoMessages, type DemoMessage } from './demo-messages.ts';
-import type { IncomingAttachment, IncomingMessage, SignalGateway } from './gateway.ts';
+import { demoFiles } from './demo-files.ts';
+import { demoMessages, findDemoPartner, type DemoMessage } from './demo-messages.ts';
+import type {
+  IncomingAttachment,
+  IncomingEvent,
+  IncomingMessage,
+  MessageToSend,
+  SignalGateway
+} from './gateway.ts';
 
-type Listener = (message: IncomingMessage) => void;
+type Listener = (event: IncomingEvent) => void;
+
+const reactionDelay = 700;
+const replyDelay = 1500;
+
+function toQuote(quoted: DemoMessage, now: number): NonNullable<IncomingMessage['quote']> {
+  return { author: quoted.author, text: quoted.text, sentAt: now - quoted.age };
+}
 
 /** Stands in for Signal with invented people. Nothing ever leaves this process. */
 export class DemoGateway implements SignalGateway {
   readonly #listeners = new Map<string, Listener>();
   readonly #files = new Map<string, Uint8Array>();
+  #lastSentAt = 0;
 
   createNumber(): string {
     return `demo:${createId()}`;
   }
 
-  subscribe(number: string, onMessage: Listener): () => void {
-    this.#listeners.set(number, onMessage);
+  subscribe(number: string, onEvent: Listener): () => void {
+    this.#listeners.set(number, onEvent);
     return () => void this.#listeners.delete(number);
   }
 
   deliverHistory(number: string): void {
-    for (const message of demoMessages) this.deliver(number, message);
+    const now = Date.now();
+    for (const message of demoMessages) this.deliver(number, message, now);
   }
 
-  deliver(number: string, { file, age, ...message }: DemoMessage): void {
+  deliver(number: string, demo: DemoMessage, now = Date.now()): void {
+    const { chat, author, age, text, quotes, file, reactions = [] } = demo;
+    const sentAt = now - age;
     const attachments = file ? [this.#storeFile(file)] : [];
-    this.#listeners.get(number)?.({ ...message, sentAt: Date.now() - age, attachments });
+    const quote = quotes && { quote: toQuote(quotes, now) };
+    const message = { chat, author, sentAt, text, attachments, ...quote };
+    this.#emit(number, { type: 'message', message });
+    const target = { author: author?.address, sentAt };
+    for (const reaction of reactions) {
+      const details = { ...reaction, chatAddress: chat.address, target, isRemoved: false };
+      this.#emit(number, { type: 'reaction', reaction: details });
+    }
   }
+
+  async send(number: string, message: MessageToSend): Promise<number> {
+    for (const { content } of message.attachments) {
+      for await (const chunk of content) void chunk;
+    }
+    // Signal also never gives two messages of one sender the same time.
+    this.#lastSentAt = Math.max(Date.now(), this.#lastSentAt + 1);
+    this.#scheduleAnswer(number, message, this.#lastSentAt);
+    return this.#lastSentAt;
+  }
+
+  async react(): Promise<void> {}
 
   async *readAttachment(id: string): AsyncGenerator<Uint8Array> {
     const file = this.#files.get(id);
@@ -37,10 +74,31 @@ export class DemoGateway implements SignalGateway {
     this.#files.delete(id);
   }
 
-  #storeFile({ name, text }: { name: string; text: string }): IncomingAttachment {
+  #emit(number: string, event: IncomingEvent): void {
+    this.#listeners.get(number)?.(event);
+  }
+
+  #scheduleAnswer(number: string, { chatAddress, text }: MessageToSend, sentAt: number): void {
+    const { chat, author } = findDemoPartner(chatAddress);
+    const target = { author: undefined, sentAt };
+    const reaction = { chatAddress, author, target, emoji: '👍', isRemoved: false };
+    const react = () => this.#emit(number, { type: 'reaction', reaction });
+    const answer = () => {
+      const quote = { ...target, text };
+      const reply = { chat, author, text: 'Thanks! This is an automatic demo reply.', quote };
+      const message = { ...reply, sentAt: Date.now(), attachments: [] };
+      this.#emit(number, { type: 'message', message });
+    };
+    // unref: a pending answer must not keep the process alive.
+    setTimeout(react, reactionDelay).unref();
+    setTimeout(answer, replyDelay).unref();
+  }
+
+  #storeFile(name: keyof typeof demoFiles): IncomingAttachment {
+    const { contentType, create } = demoFiles[name];
     const id = createId();
-    const content = new TextEncoder().encode(text);
+    const content = create();
     this.#files.set(id, content);
-    return { id, name, contentType: 'text/plain', size: content.length };
+    return { id, name, contentType, size: content.length };
   }
 }

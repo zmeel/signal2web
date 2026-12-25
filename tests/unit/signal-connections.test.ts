@@ -16,7 +16,8 @@ test('receives for accounts that were linked before a restart', async () => {
   const alice = await addLinkedUser(context, 'Alice');
   new SignalConnections(context).start();
   context.demo.deliverHistory(alice.number);
-  await vi.waitFor(() => expect(listChats(context.database, alice.id)).toHaveLength(2));
+  const areAllThere = () => expect(listChats(context.database, alice.id)).toHaveLength(4);
+  await vi.waitFor(areAllThere, { timeout: 4000 });
 });
 
 test('unlinking removes chats and files, and stops receiving', async () => {
@@ -60,12 +61,12 @@ test('pages through a long chat without gaps or repeats', async () => {
   }
   const chatId = listChats(context.database, alice.id)[0]?.id ?? '';
   const seen = new Set<string>();
-  let position;
+  let before;
   do {
-    const page = listMessages(context.database, alice.id, chatId, position);
+    const page = listMessages(context.database, alice.id, { chatId, before, size: 50 });
     for (const { id } of page.messages) seen.add(id);
     const [sentAt, id = ''] = page.older?.split('.') ?? [];
-    position = page.older ? { sentAt: Number(sentAt), id } : undefined;
-  } while (position);
+    before = page.older ? { sentAt: Number(sentAt), id } : undefined;
+  } while (before);
   expect(seen.size).toBe(120);
 });

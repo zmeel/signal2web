@@ -1,4 +1,4 @@
-import type { LiveMessage } from '../../shared/messages.ts';
+import type { LiveUpdate } from '../../shared/messages.ts';
 import { isSessionActive, type Session } from '../accounts/sessions.ts';
 import type { AppContext } from '../app-context.ts';
 import type { Database } from '../storage/database.ts';
@@ -27,7 +27,7 @@ class EventConnection {
     this.#database = database;
     this.#sessionId = session.id;
     this.#controller = controller;
-    const send = (update: LiveMessage) => this.#write(`data: ${JSON.stringify(update)}\n\n`);
+    const send = (update: LiveUpdate) => this.#write(`data: ${JSON.stringify(update)}\n\n`);
     this.#unsubscribe = liveUpdates.subscribe(session.user.id, { send, close: () => this.close() });
     // Something has to be sent before the browser considers the connection open.
     this.#write(':\n\n');

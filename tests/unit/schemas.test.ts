@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { inviteStart, signIn } from '../../src/lib/server/http/schemas.ts';
+import { inviteStart, outgoingReaction, signIn } from '../../src/lib/server/http/schemas.ts';
 
 const token = 'a'.repeat(43);
 
@@ -24,4 +24,16 @@ test('drops passkey extension results, which could contain an unlock secret', ()
   const authentication = { id: 'x', rawId: 'x', type: 'public-key', response };
   const input = { authentication: { ...authentication, clientExtensionResults } };
   expect(JSON.stringify(signIn.parse(input))).not.toContain('secret');
+});
+
+test.each([
+  ['👍', true],
+  ['👨‍👩‍👧', true],
+  ['👍👍', false],
+  ['a', false],
+  ['', false]
+])('a reaction with %j is accepted: %j', (emoji, isAccepted) => {
+  const target = { author: null, sentAt: 1 };
+  const result = outgoingReaction.safeParse({ address: 'mira', target, emoji, isRemoved: false });
+  expect(result.success).toBe(isAccepted);
 });

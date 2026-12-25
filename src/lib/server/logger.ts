@@ -15,6 +15,7 @@ export type LogEvent =
   | 'proxy_not_trusted'
   | 'request_failed'
   | 'message_failed'
+  | 'send_failed'
   | 'attachment_failed'
   | 'housekeeping_failed';
 

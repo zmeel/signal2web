@@ -8,15 +8,15 @@ their own Signal account.
 
 ## Status
 
-Under construction. Accounts and encrypted storage work, but **only with invented
-demo messages.** Real Signal accounts cannot be linked yet.
+Under construction. Accounts, encrypted storage and the chat interface work, but
+**only with invented demo messages.** Real Signal accounts cannot be linked yet.
 
 | Phase | Result                                               | State   |
 | ----- | ---------------------------------------------------- | ------- |
 | 0     | Threat model, project skeleton, automated checks     | Done    |
 | 1     | Passkeys, invites, recovery, sessions                | Done    |
 | 2     | Encrypted storage and user isolation, on fake data   | Done    |
-| 3     | Chat interface, on fake data                         | Planned |
+| 3     | Chat interface, on fake data                         | Done    |
 | 4     | Archive, deletion, disappearing messages             | Planned |
 | 5     | Linking real Signal accounts                         | Planned |
 | 6     | Notifications, final hardening, full operating guide | Planned |
@@ -26,6 +26,16 @@ demo messages.** Real Signal accounts cannot be linked yet.
 Read the [threat model](docs/threat-model.md) first. In short: stored history can
 be unlocked only by its user, but whoever controls the server can still intercept
 new messages. Use an installation only if you trust the person who runs it.
+
+## What it does
+
+- Chats and groups, with replies, reactions, links and attachments
+- Pictures, sound and video open inside the page; other files can be saved
+- Search through all messages, on your own device
+- Light and dark colours, on computers and phones
+- Works entirely with the keyboard; press `Ctrl+/` for an overview
+
+Voice and video calls are not supported.
 
 ## Check your machine
 

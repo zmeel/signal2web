@@ -2,7 +2,9 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
+import { headerSize } from '../../shared/attachment-format.ts';
 
 const safeId = /^[\w-]{22}$/;
 
@@ -24,6 +26,13 @@ export class AttachmentFiles {
   read(userId: string, id: string): ReadableStream<Uint8Array> {
     const stream = createReadStream(this.#path(userId, id));
     return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
+  }
+
+  /** Splits off the header, which decryption needs first. */
+  async openEncrypted(userId: string, id: string) {
+    const path = this.#path(userId, id);
+    const header = await buffer(createReadStream(path, { end: headerSize - 1 }));
+    return { header, body: createReadStream(path, { start: headerSize }) };
   }
 
   async sizeOf(userId: string, id: string): Promise<number | undefined> {

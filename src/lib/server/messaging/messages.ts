@@ -1,11 +1,11 @@
 import type { MessagePage, SealedMessage } from '../../shared/messages.ts';
 import { encodeBytes } from '../http/encoding.ts';
 import { execute, queryAll, queryOne, type Database } from '../storage/database.ts';
-
-const pageSize = 50;
+import { listReactions } from './reactions.ts';
 
 interface MessageRow {
   id: string;
+  user_id: string;
   chat_id: string;
   sent_at: number;
   sealed: Uint8Array;
@@ -20,50 +20,68 @@ export interface NewMessage {
   readonly sealed: Uint8Array;
 }
 
-export function toSealedMessage(
-  message: Omit<NewMessage, 'userId' | 'fingerprint'>
-): SealedMessage {
-  const { id, chatId, sentAt, sealed } = message;
-  return { id, chatId, sentAt, sealed: encodeBytes(sealed) };
-}
-
 /** Points just past the last message of a page. Two messages can share a timestamp. */
 export interface PagePosition {
   readonly sentAt: number;
   readonly id: string;
 }
 
+export interface PageRequest {
+  /** Leave out for the messages of all chats together. */
+  readonly chatId?: string;
+  readonly before?: PagePosition | undefined;
+  readonly size: number;
+}
+
+const selectMessages = 'SELECT id, user_id, chat_id, sent_at, sealed FROM messages';
 const start: PagePosition = { sentAt: Number.MAX_SAFE_INTEGER, id: '' };
+
+function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
+  return {
+    id: row.id,
+    chatId: row.chat_id,
+    sentAt: row.sent_at,
+    sealed: encodeBytes(row.sealed),
+    reactions: listReactions(database, row.user_id, row.id)
+  };
+}
 
 /** Newest first. */
 export function listMessages(
   database: Database,
   userId: string,
-  chatId: string,
-  { sentAt, id }: PagePosition = start
+  { chatId, before = start, size }: PageRequest
 ): MessagePage {
-  const sql = `SELECT id, chat_id, sent_at, sealed FROM messages
-               WHERE chat_id = ? AND user_id = ? AND (sent_at, id) < (?, ?)
+  const sql = `${selectMessages}
+               WHERE user_id = ? AND (sent_at, id) < (?, ?) ${chatId ? 'AND chat_id = ?' : ''}
                ORDER BY sent_at DESC, id DESC LIMIT ?`;
-  const values = [chatId, userId, sentAt, id, pageSize + 1];
+  const values = [userId, before.sentAt, before.id, ...(chatId ? [chatId] : []), size + 1];
   const rows = queryAll<MessageRow>(database, sql, ...values);
-  const page = rows.slice(0, pageSize);
+  const page = rows.slice(0, size);
   const last = page.at(-1);
   return {
-    messages: page.map((row) =>
-      toSealedMessage({ ...row, chatId: row.chat_id, sentAt: row.sent_at })
-    ),
-    older: last && rows.length > pageSize ? `${last.sent_at}.${last.id}` : null
+    messages: page.map((row) => toSealedMessage(database, row)),
+    older: last && rows.length > size ? `${last.sent_at}.${last.id}` : null
   };
 }
 
-export function isKnownMessage(
+export function findMessage(
+  database: Database,
+  userId: string,
+  id: string
+): SealedMessage | undefined {
+  const sql = `${selectMessages} WHERE id = ? AND user_id = ?`;
+  const row = queryOne<MessageRow>(database, sql, id, userId);
+  return row && toSealedMessage(database, row);
+}
+
+export function findMessageId(
   database: Database,
   userId: string,
   fingerprint: Uint8Array
-): boolean {
-  const sql = 'SELECT 1 FROM messages WHERE user_id = ? AND message_fingerprint = ?';
-  return queryOne(database, sql, userId, fingerprint) !== undefined;
+): string | undefined {
+  const sql = 'SELECT id FROM messages WHERE user_id = ? AND message_fingerprint = ?';
+  return queryOne<{ id: string }>(database, sql, userId, fingerprint)?.id;
 }
 
 export function insertMessage(database: Database, message: NewMessage): void {

@@ -1,5 +1,6 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
+import { maximumAttachments, maximumTextLength } from '../../shared/messages.ts';
 
 const base64Url = z
   .string()
@@ -108,3 +109,38 @@ export const pagePosition = z
     return { sentAt: Number(sentAt), id };
   })
   .optional();
+
+const id = z.string().regex(/^[\w-]{22}$/);
+const address = z.string().min(1).max(200);
+const timestamp = z.number().int().positive();
+const messageReference = { author: address.nullable(), sentAt: timestamp };
+const messageText = z.string().max(maximumTextLength);
+
+const outgoingAttachment = z.object({
+  id,
+  key: token,
+  name: z.string().min(1).max(255),
+  contentType: z.string().max(100),
+  size: z.number().int().nonnegative()
+});
+
+export const outgoingMessage = z
+  .object({
+    address,
+    text: messageText,
+    quote: z
+      .object({ ...messageReference, name: z.string().max(200), text: messageText })
+      .nullable(),
+    attachments: z.array(outgoingAttachment).max(maximumAttachments)
+  })
+  .refine(({ text, attachments }) => text.trim() !== '' || attachments.length > 0);
+
+export const outgoingReaction = z.object({
+  address,
+  target: z.object(messageReference),
+  // One emoji as Unicode defines it, so a reaction cannot smuggle in text.
+  emoji: z.string().regex(/^\p{RGI_Emoji}$/v),
+  isRemoved: z.boolean()
+});
+
+export const readMark = z.object({ until: timestamp });

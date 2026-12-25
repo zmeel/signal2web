@@ -1,7 +1,8 @@
 import { chunkOverhead, chunkSize, headerSize } from '#lib/shared/attachment-format.ts';
-import type { AttachmentContent } from '#lib/shared/messages.ts';
+import type { AttachmentContent, StoredFile } from '#lib/shared/messages.ts';
 import { ApiError } from '../api.ts';
 import { decode, loadSodium, type Sodium } from '../keys/sodium.ts';
+import { detectMedia, type MediaType } from './media.ts';
 
 export async function decryptFile(encrypted: Uint8Array, key: string): Promise<Blob> {
   const sodium = await loadSodium();
@@ -34,11 +35,26 @@ export function safeFileName(name: string): string {
   return cleaned.slice(-100) || 'attachment';
 }
 
+export async function fetchAttachment({ id, key }: StoredFile): Promise<Blob> {
+  const response = await fetch(`/api/attachments/${id}`, { cache: 'no-store' });
+  if (!response.ok) throw new ApiError('not_found');
+  return decryptFile(new Uint8Array(await response.arrayBuffer()), key);
+}
+
+export interface Media extends MediaType {
+  readonly blob: Blob;
+}
+
+/** Returns nothing for a file that is not of a type that is safe to show. */
+export async function fetchMedia(file: StoredFile): Promise<Media | undefined> {
+  const blob = await fetchAttachment(file);
+  const media = detectMedia(new Uint8Array(await blob.slice(0, 16).arrayBuffer()));
+  return media && { ...media, blob: blob.slice(0, blob.size, media.type) };
+}
+
 export async function saveAttachment({ name, stored }: AttachmentContent): Promise<void> {
   if (!stored) return;
-  const response = await fetch(`/api/attachments/${stored.id}`, { cache: 'no-store' });
-  if (!response.ok) throw new ApiError('not_found');
-  const file = await decryptFile(new Uint8Array(await response.arrayBuffer()), stored.key);
+  const file = await fetchAttachment(stored);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = safeFileName(name);

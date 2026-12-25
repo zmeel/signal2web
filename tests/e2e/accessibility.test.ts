@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { enrol } from './support/accounts.ts';
 import { addAuthenticator } from './support/authenticator.ts';
+import { message, openDemo } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
@@ -20,12 +21,21 @@ for (const path of ['/login', '/recover', '/does-not-exist']) {
   });
 }
 
-test('pages after sign-in have no detectable accessibility problems', async ({ page }) => {
-  await enrol(page, createInviteOnServer('admin'));
-  await page.getByRole('button', { name: 'Add demo chats' }).click();
-  await page.getByRole('button', { name: 'Weekend hikers' }).click();
-  await expect(page.getByText('Here is the packing list.')).toBeVisible();
+test('chats have no detectable accessibility problems', async ({ page }) => {
+  await openDemo(page);
   await expectAccessible(page);
+  await page.getByRole('searchbox').fill('chocolate');
+  await expect(page.getByText('1 message found')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('list', { name: 'Found messages' }).getByRole('button').click();
+  const target = message(page, 'Chocolate is the important part.');
+  await target.getByRole('button', { name: 'Reply' }).click();
+  await target.getByRole('button', { name: 'React' }).click();
+  await expectAccessible(page);
+});
+
+test('other pages after sign-in have no detectable accessibility problems', async ({ page }) => {
+  await enrol(page, createInviteOnServer('admin'));
   for (const name of ['Settings', 'Users']) {
     await page.getByRole('link', { name }).click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

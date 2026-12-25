@@ -1,14 +1,14 @@
-import type { LiveMessage } from '../../shared/messages.ts';
+import type { LiveUpdate } from '../../shared/messages.ts';
 
 const maximumPerUser = 20;
 
 interface Subscriber {
-  readonly send: (update: LiveMessage) => void;
+  readonly send: (update: LiveUpdate) => void;
   readonly close: () => void;
 }
 
 /**
- * Passes new messages to open pages. The user ID always comes from the session of
+ * Passes changes to open pages. The user ID always comes from the session of
  * the listening page, so there is no input with which to ask for someone else's.
  */
 export class LiveUpdates {
@@ -27,7 +27,7 @@ export class LiveUpdates {
     };
   }
 
-  publish(userId: string, update: LiveMessage): void {
+  publish(userId: string, update: LiveUpdate): void {
     for (const { send } of this.#subscribers.get(userId) ?? []) send(update);
   }
 }

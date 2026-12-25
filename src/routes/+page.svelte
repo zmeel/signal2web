@@ -1,15 +1,33 @@
 <script lang="ts">
+  import AppHeader from '#lib/components/AppHeader.svelte';
   import AppPage from '#lib/components/AppPage.svelte';
+  import ChatWorkspace from '#lib/components/chat/ChatWorkspace.svelte';
   import UnlockForm from '#lib/components/UnlockForm.svelte';
-  import ChatView from './ChatView.svelte';
   import { unlockedKey } from '#lib/client/unlocked-key.svelte.ts';
 </script>
 
-<AppPage title="Chats">
-  {#if unlockedKey.current}
-    <p class="muted">Your messages are unlocked.</p>
-    <ChatView keyPair={unlockedKey.current} />
-  {:else}
+{#if unlockedKey.current}
+  <div class="app">
+    <AppHeader />
+    <ChatWorkspace keyPair={unlockedKey.current} />
+  </div>
+{:else}
+  <AppPage title="Chats">
     <UnlockForm />
-  {/if}
-</AppPage>
+  </AppPage>
+{/if}
+
+<style>
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* A phone needs all its height for the conversation, which has its own way back. */
+  @media (max-width: 48rem) {
+    .app:has(:global(.has-chat)) > :global(header) {
+      display: none;
+    }
+  }
+</style>
