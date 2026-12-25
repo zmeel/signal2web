@@ -6,6 +6,7 @@ export function formatMoment(timestamp: number): string {
 
 const time = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const mediumDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
 const longDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full' });
 
 export function formatTime(timestamp: number): string {
@@ -18,11 +19,20 @@ function daysAgo(timestamp: number): number {
   return Math.round((midnight(Date.now()) - midnight(timestamp)) / 86_400_000);
 }
 
+export function formatDate(timestamp: number): string {
+  return mediumDate.format(timestamp);
+}
+
+function isThisYear(timestamp: number): boolean {
+  return new Date(timestamp).getFullYear() === new Date().getFullYear();
+}
+
 /** As short as possible, for lists. */
 export function formatRecent(timestamp: number): string {
   const days = daysAgo(timestamp);
   if (days <= 0) return formatTime(timestamp);
-  return days === 1 ? 'Yesterday' : shortDate.format(timestamp);
+  if (days === 1) return 'Yesterday';
+  return isThisYear(timestamp) ? shortDate.format(timestamp) : formatDate(timestamp);
 }
 
 export function formatDay(timestamp: number): string {

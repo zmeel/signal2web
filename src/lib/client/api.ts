@@ -29,7 +29,7 @@ export async function callApi<Result = unknown>(
 }
 
 /** Sends a file as it is; the browser streams it, so its size does not matter much. */
-export function uploadFile<Result>(path: string, file: File): Promise<Result> {
+export function uploadFile<Result>(path: string, file: Blob): Promise<Result> {
   const headers = { 'content-type': 'application/octet-stream' };
   return request(path, { method: 'POST', credentials: 'same-origin', headers, body: file });
 }

@@ -162,6 +162,19 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - **Timers are known from the first message on.** Signal does not tell the app the timer of
   a chat in advance, so a chat started here shows it only after a message has arrived.
 
+## Known limits of importing older messages
+
+- **The export itself is not encrypted.** Signal writes it that way. Until the user deletes it,
+  anyone with access to that phone or computer can read it. The app can only say so.
+- **The server sees who and when, not what.** The browser seals the content itself. To recognise
+  duplicates, the server gets the address of the chat, and the author and time of each message.
+  It keeps those as keyed fingerprints and times, as with new messages.
+- **Groups are matched by name.** An export does not contain the identity of a group. If a name
+  is not unique, the user decides. If someone gives a group the name of one that the user has
+  left, old messages can end up in the wrong chat here. Nothing is sent to that group.
+- **Imported messages are as real as the export.** Someone who changes the export before the
+  import can add invented messages.
+
 ## Known limits of notifications
 
 - **Push services see timing.** Google, Mozilla, Apple or Microsoft can see when a user gets a

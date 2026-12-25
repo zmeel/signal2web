@@ -16,6 +16,8 @@
     chatTitle?: (message: Message) => string;
     conversation: Conversation;
     selection: Selection;
+    /** Whether replies and reactions are impossible. */
+    isReadOnly?: boolean;
     /** For problems that happen here, shown by the parent. */
     task: Task;
     onreply?: (message: Message) => void;
@@ -24,8 +26,17 @@
     onleave?: () => void;
   }
 
-  let { chat, chatTitle, conversation, selection, task, onreply, ondelete, onleave }: Props =
-    $props();
+  let {
+    chat,
+    chatTitle,
+    conversation,
+    selection,
+    isReadOnly = false,
+    task,
+    onreply,
+    ondelete,
+    onleave
+  }: Props = $props();
 
   let scroller: HTMLElement;
   let chosenId = $state<string>();
@@ -85,11 +96,11 @@
   }
 
   function canAnswer(message: Message): boolean {
-    return chat !== undefined && !message.isDeleted && !selection.isActive;
+    return chat !== undefined && !isReadOnly && !message.isDeleted && !selection.isActive;
   }
 
   async function react(message: Message, emoji: string) {
-    if (chat) await task.run(() => toggleReaction(chat, message, emoji));
+    if (chat && !isReadOnly) await task.run(() => toggleReaction(chat, message, emoji));
   }
 
   function closePicker(message: Message, isPicking: boolean) {

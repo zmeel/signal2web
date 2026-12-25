@@ -61,7 +61,7 @@ export interface AttachmentContent {
   readonly size: number;
   /** Absent when the file was not stored. */
   readonly stored?: StoredFile;
-  readonly missing?: 'too_large' | 'storage_full' | 'unavailable';
+  readonly missing?: 'too_large' | 'storage_full' | 'unavailable' | 'not_exported';
 }
 
 export interface StoredFile {
@@ -156,6 +156,11 @@ export interface ReadMessage {
   readonly sentAt: number;
 }
 
+/**
+ * Starts the address of an imported group that the user is no longer in. Signal does
+ * not know these addresses, so such a chat can only be read.
+ */
+export const formerGroupPrefix = 'group.former.';
 /** Signal's limit for deleting a message for everyone. */
 export const remoteDeletionPeriod = 24 * 60 * 60 * 1000;
 /** How many chats or messages one request can archive or delete. */
