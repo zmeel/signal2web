@@ -65,10 +65,10 @@ services:
         bind: { create_host_path: false }
     healthcheck:
       test: [CMD, curl, --fail, --silent, 'http://127.0.0.1:8080/v1/health']
-      interval: 30s
+      interval: 10s
       timeout: 5s
-      start_period: 60s
-      start_interval: 2s
+      # Starting can take a while on a slow machine.
+      start_period: 120s
     logging:
       # Its log contains phone numbers. Set SIGNAL_LOG_DRIVER only to solve a problem.
       driver: ${SIGNAL_LOG_DRIVER:-none}

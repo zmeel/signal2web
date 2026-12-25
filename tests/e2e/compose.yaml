@@ -29,7 +29,7 @@ services:
       TRUSTED_PROXIES: 0.0.0.0/0
       SIGNAL_API_URL: http://fake-signal:8080
     depends_on: !override
-      fake-signal: { condition: service_started }
+      fake-signal: { condition: service_healthy }
     networks: !override [default]
     ports: !override
       - '127.0.0.1:4174:3000'
@@ -40,7 +40,10 @@ services:
   fake-signal:
     image: signal2web:local
     entrypoint: [node, /app/tests/support/fake-signal-server.ts]
-    healthcheck: { disable: true }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8081').catch(() => process.exit(1))"]
+      interval: 1s
+      retries: 30
     init: true
     read_only: true
     cap_drop: [ALL]
