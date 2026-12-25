@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import AppPage from '#lib/components/AppPage.svelte';
   import ActivityList from '#lib/components/ActivityList.svelte';
   import NotificationSettings from './NotificationSettings.svelte';
@@ -14,6 +15,11 @@
 
 <AppPage title="Settings">
   <SignalSettings />
+  <section class="card stack" aria-labelledby="older-title">
+    <h2 id="older-title">Older messages</h2>
+    <p>Signal does not send your older messages here, but you can bring them in yourself.</p>
+    <a href={resolve('/settings/import')}>Import an export from Signal</a>
+  </section>
   <PasskeySettings passkeys={data.passkeys} />
   <UnlockSettings />
   <NotificationSettings userId={data.userId} push={data.push} />

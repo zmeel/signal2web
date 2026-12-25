@@ -32,6 +32,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Chats and groups, with replies, reactions, links and attachments
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
+- Import older messages from an export that you make in Signal
 - Archive, restore or delete messages and whole chats, one or many at once
 - Delete your own recent messages for everyone
 - Start a chat with any of your Signal contacts and groups
@@ -45,8 +46,9 @@ new messages. Use an installation only if you trust the person who runs it.
 Voice and video calls are not supported. Stickers, polls and view-once media show only
 that they are there; open Signal on your phone to see them.
 
-**Older messages do not come along.** You see what is sent and received from the moment
-you link your account, even if your phone offers to transfer the history.
+**Older messages do not come along by themselves.** You see what is sent and received from
+the moment you link your account, even if your phone offers to transfer the history. You
+can [import older messages](#importing-older-messages) yourself.
 
 ## Contents
 
@@ -54,6 +56,7 @@ you link your account, even if your phone offers to transfer the history.
 - [Setup](#setup)
 - [HTTPS and your proxy](#https-and-your-proxy)
 - [Linking Signal](#linking-signal)
+- [Importing older messages](#importing-older-messages)
 - [Passkeys that unlock messages](#passkeys-that-unlock-messages)
 - [Notifications](#notifications)
 - [Updates](#updates)
@@ -233,6 +236,31 @@ a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the
 ```bash
 sudo docker compose logs signal
 ```
+
+## Importing older messages
+
+Signal can export your chats to a folder, and Signal2Web can import that folder. This needs a
+recent version of Signal, and a browser on a computer.
+
+1. In Signal, open **Settings**, **Chats** and **Export chat history**. Your phone usually has
+   the longest history. Include media if you want your photos and files: they cannot be added
+   afterwards.
+2. If you exported on your phone, copy the whole folder to your computer. Its name starts with
+   `signal-export`.
+3. In Signal2Web, open **Settings** and **Import an export from Signal**, and choose the folder.
+4. Choose the chats, and keep the page open until the import is finished.
+5. **Delete the export everywhere.** It is not encrypted, so anyone who gets it can read
+   everything. Also empty the trash.
+
+Your browser reads the export and encrypts every message and file with your key. The server
+never sees their content.
+
+- **Interrupted?** Import the same export again. What is there already is skipped.
+- **Groups** are recognised by their name, because an export does not say more. If that is not
+  certain, the page asks which group it is. You can only read chats of groups that you left.
+- **Not included** are disappearing messages, and files that Signal had not downloaded.
+- **Many photos** take hours, and room on your disk and in your backups. They count towards
+  `STORAGE_PER_USER_GB`. When that is full, messages are still imported, but without files.
 
 ## Passkeys that unlock messages
 

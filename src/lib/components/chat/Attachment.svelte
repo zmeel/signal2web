@@ -14,7 +14,8 @@
   const reasons: Record<NonNullable<AttachmentContent['missing']>, string> = {
     too_large: 'too large to store',
     storage_full: 'your storage is full',
-    unavailable: 'could not be received'
+    unavailable: 'could not be received',
+    not_exported: 'not in the imported export'
   };
 
   const task = new Task();

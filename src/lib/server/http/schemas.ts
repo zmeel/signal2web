@@ -1,5 +1,11 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
+import {
+  maximumEdits,
+  maximumImportSize,
+  maximumReactions,
+  maximumSealedSize
+} from '../../shared/history-import.ts';
 import { confirmationCodeLength } from '../../shared/linking.ts';
 import { isPushService } from '../notifications/push-services.ts';
 import {
@@ -167,3 +173,27 @@ const ids = z.array(id).min(1).max(maximumBulkSize);
 export const deletion = z.object({ ids });
 export const archiving = z.object({ ids, isArchived: z.boolean() });
 export const remoteDeletion = z.object({ address, sentAt: timestamp });
+
+/** Sealing adds 48 bytes, so anything shorter was not sealed. */
+const sealed = z
+  .string()
+  .regex(/^[\w-]{65,}$/)
+  .max(maximumSealedSize);
+export const chatToImport = z.object({ address, id, sealed, isArchived: z.boolean() });
+export const messageLookup = z.object({
+  address,
+  messages: z.array(z.object(messageReference)).max(maximumImportSize)
+});
+
+const messageToImport = z.object({
+  ...messageReference,
+  id,
+  sealed,
+  edit: z.object({ sealed, editedAt: z.array(timestamp).max(maximumEdits) }).nullable(),
+  reactions: z.array(z.object({ author: address.nullable(), sealed })).max(maximumReactions),
+  files: z.array(id).max(maximumBulkSize)
+});
+export const messageImport = z.object({
+  address,
+  messages: z.array(messageToImport).min(1).max(maximumImportSize)
+});

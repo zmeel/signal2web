@@ -108,11 +108,24 @@ export function saveEdit(
   id: string,
   { fingerprint, sealed }: Pick<NewMessage, 'fingerprint' | 'sealed'>
 ): void {
+  setEdit(database, userId, id, sealed);
+  saveEditTime(database, userId, id, fingerprint);
+}
+
+export function setEdit(database: Database, userId: string, id: string, sealed: Uint8Array): void {
   const sql = 'UPDATE messages SET sealed_edit = ? WHERE id = ? AND user_id = ?';
   execute(database, sql, sealed, id, userId);
-  const insert = `INSERT OR IGNORE INTO message_edits (user_id, edit_fingerprint, message_id)
-                  VALUES (?, ?, ?)`;
-  execute(database, insert, userId, fingerprint, id);
+}
+
+export function saveEditTime(
+  database: Database,
+  userId: string,
+  id: string,
+  fingerprint: Uint8Array
+): void {
+  const sql = `INSERT OR IGNORE INTO message_edits (user_id, edit_fingerprint, message_id)
+               VALUES (?, ?, ?)`;
+  execute(database, sql, userId, fingerprint, id);
 }
 
 export function insertMessage(database: Database, message: NewMessage): void {

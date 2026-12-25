@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { formatDuration } from '#lib/client/dates.ts';
   import { Conversation, messagesOf } from '#lib/client/messages/conversation.svelte.ts';
+  import { formerGroupPrefix } from '#lib/shared/messages.ts';
   import type { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
   import { confirmRead } from '#lib/client/messages/outgoing.ts';
@@ -41,8 +42,10 @@
   let visibility = $state<DocumentVisibilityState>('visible');
   let announcement = $state('');
   let announcedUntil = (() => chat.lastMessageAt)();
+  /** Signal does not know this group any more, so nothing can be sent to it. */
+  const isFormer = $derived(chat.address.startsWith(formerGroupPrefix));
   const details = $derived([
-    ...(chat.kind === 'group' ? ['Group'] : []),
+    ...(chat.kind === 'group' ? [isFormer ? 'Imported group' : 'Group'] : []),
     ...(chat.isArchived ? ['Archived'] : []),
     ...(chat.expiresIn ? [`Messages disappear after ${formatDuration(chat.expiresIn)}`] : [])
   ]);
@@ -108,7 +111,7 @@
 
   function drop(event: DragEvent) {
     event.preventDefault();
-    composer.addFiles(event.dataTransfer?.files ?? []);
+    if (!isFormer) composer.addFiles(event.dataTransfer?.files ?? []);
   }
 </script>
 
@@ -139,6 +142,7 @@
     {conversation}
     {selection}
     {task}
+    isReadOnly={isFormer}
     onreply={reply}
     ondelete={askDeletion}
     onleave={() => composer.focus()}
@@ -155,8 +159,11 @@
       />
     </SelectionBar>
   {/if}
+  {#if isFormer}
+    <p class="former muted">You can only read this chat, because you are no longer in the group.</p>
+  {/if}
   <!-- Only hidden, so an unfinished message with its files is kept. -->
-  <div hidden={selection.isActive}>
+  <div hidden={selection.isActive || isFormer}>
     <Composer
       bind:this={composer}
       {chat}
@@ -169,6 +176,12 @@
 </Pane>
 
 <style>
+  .former {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+
   .wide {
     display: flex;
     gap: 0.75rem;

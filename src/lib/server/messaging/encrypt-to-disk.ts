@@ -1,4 +1,4 @@
-import { maximumFileSize } from '../../shared/attachment-format.ts';
+import { encryptedSize, maximumFileSize } from '../../shared/attachment-format.ts';
 import type { StoredFile } from '../../shared/messages.ts';
 import type { AppContext } from '../app-context.ts';
 import { encodeBytes } from '../http/encoding.ts';
@@ -34,11 +34,13 @@ function freeStorage({ database, config }: AppContext, userId: string): number {
 class LimitedSource {
   readonly #context: AppContext;
   readonly #userId: string;
+  readonly #maximum: number;
   #total = 0;
 
-  constructor(context: AppContext, userId: string) {
+  constructor(context: AppContext, userId: string, maximum: number) {
     this.#context = context;
     this.#userId = userId;
+    this.#maximum = maximum;
   }
 
   async *read(source: AsyncIterable<Uint8Array>) {
@@ -46,7 +48,7 @@ class LimitedSource {
     for await (const chunk of source) {
       this.#total += chunk.length;
       const together = countInProgress(this.#userId, chunk.length);
-      if (this.#total > maximumFileSize) throw new LimitError('too_large');
+      if (this.#total > this.#maximum) throw new LimitError('too_large');
       if (together > free) throw new LimitError('storage_full');
       yield chunk;
     }
@@ -66,12 +68,31 @@ export async function encryptToDisk(
   userId: string,
   source: AsyncIterable<Uint8Array>
 ): Promise<{ file: StoredFile; record: StoredAttachment }> {
-  const { attachmentFiles } = context;
-  const id = createId();
   const key = createFileKey();
-  const limited = new LimitedSource(context, userId);
+  const limited = new LimitedSource(context, userId, maximumFileSize);
+  const record = await write(context, userId, limited, encryptFile(limited.read(source), key));
+  return { file: { id: record.id, key: encodeBytes(key) }, record };
+}
+
+/** For a file that the browser has encrypted in the same way, with a key it keeps. */
+export function storeEncrypted(
+  context: AppContext,
+  userId: string,
+  source: AsyncIterable<Uint8Array>
+): Promise<StoredAttachment> {
+  const limited = new LimitedSource(context, userId, encryptedSize(maximumFileSize));
+  return write(context, userId, limited, limited.read(source));
+}
+
+async function write(
+  { attachmentFiles }: AppContext,
+  userId: string,
+  limited: LimitedSource,
+  encrypted: AsyncIterable<Uint8Array>
+): Promise<StoredAttachment> {
+  const id = createId();
   try {
-    await attachmentFiles.write(userId, id, encryptFile(limited.read(source), key));
+    await attachmentFiles.write(userId, id, encrypted);
   } catch (error) {
     await attachmentFiles.delete(userId, id);
     throw error;
@@ -79,5 +100,5 @@ export async function encryptToDisk(
     limited.finish();
   }
   const size = (await attachmentFiles.sizeOf(userId, id)) ?? 0;
-  return { file: { id, key: encodeBytes(key) }, record: { id, userId, size } };
+  return { id, userId, size };
 }
