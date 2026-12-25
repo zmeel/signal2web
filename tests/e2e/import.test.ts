@@ -84,7 +84,10 @@ test('the server never receives readable messages or files', async ({ page }) =>
   await finishImport(page);
   expect(bodies.length).toBeGreaterThan(5);
   const sent = Buffer.concat(bodies).toString('latin1');
-  for (const secret of ['notebook', 'Nora', 'Rowing', 'view.png', 'PNG', 'long story']) {
+  // Long enough never to appear in encrypted content by accident.
+  const startOfPicture = '\x89PNG\r\n\x1a\n';
+  const secrets = ['notebook', 'Nora Quill', 'Rowing club', 'view.png', 'long story'];
+  for (const secret of [...secrets, startOfPicture]) {
     expect(sent).not.toContain(secret);
   }
 });
