@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#f6f7f5, #15191a);
+  --text: light-dark(#1d2524, #e6ebe9);
+  --text-muted: light-dark(#55615e, #a3b0ac);
+  --accent: light-dark(#1f6f63, #7cc9ba);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--surface);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

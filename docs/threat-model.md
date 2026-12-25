@@ -1,0 +1,130 @@
+# Threat model
+
+This document says what Signal2Web protects, against whom, and where its
+protection ends. It was written before the code. The "Phase" column shows when a
+control is due, and a control counts as present only once its phase is marked
+done in the [README](../README.md#status).
+
+## What we protect
+
+| Asset                                          | Why it matters                                     |
+| ---------------------------------------------- | -------------------------------------------------- |
+| Message text, attachments, reactions           | The private content itself                         |
+| Contacts, groups, phone numbers                | Show who talks to whom                             |
+| Signal device keys (held by signal-cli)        | Allow reading new messages and sending as the user |
+| User private keys, recovery codes, passphrases | Unlock stored history                              |
+| Sessions and passkeys                          | Give access to an account                          |
+| Server master key                              | Protects operational data in the database          |
+
+## Trust boundaries
+
+```
+Browser ──TLS── reverse proxy (optional, may be a third party) ── app ── signal-api ── Signal
+   A                       B                                       C         D
+```
+
+- **A, browser:** trusted by its own user only. The only place where stored
+  history is decrypted.
+- **B, reverse proxy:** not trusted for authentication. If it terminates TLS, it
+  can read and change traffic.
+- **C, app:** enforces every access rule. Sees new messages briefly in memory.
+- **D, signal-api:** has no authentication of its own and holds the device keys
+  of all users. Only the app may reach it.
+
+## Who might attack, and what stops them
+
+### Anyone on the internet
+
+| Threat                              | Control                                                                           | Phase |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ----- |
+| Guessing or phishing a login        | Passkeys only, bound to the configured origin; no passwords for login             | 1     |
+| Signing up uninvited                | Single-use, expiring invites created by an admin                                  | 1     |
+| Brute force and resource exhaustion | Rate limits per account and per client address, body size limits                  | 1     |
+| Bypassing the reverse proxy         | The app authenticates every request itself; the port binds to loopback by default | 0, 1  |
+| Forged proxy headers                | Forwarded headers are ignored unless the direct peer is a configured proxy        | 1     |
+| Cross-site scripting                | Strict nonce-based CSP, Trusted Types, no raw HTML rendering                      | 0     |
+| Cross-site request forgery          | Origin checks, `SameSite=Strict` cookies, origin check on WebSocket upgrades      | 1, 2  |
+
+### Another user of the same installation
+
+| Threat                                         | Control                                                                                                                                 | Phase |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Reading another user's chats by changing an ID | Ownership is part of every query; other users' IDs answer "not found"                                                                   | 2     |
+| Receiving another user's live events           | WebSocket events are routed by the session's user, never by client input                                                                | 2     |
+| Fetching another user's attachment             | signal-api keeps all attachments in one folder without owners, so the app records ownership, encrypts the file and deletes the original | 2, 5  |
+| Ending up with another user's Signal account   | One linking attempt at a time, confirmed with a code sent to the account's own "Note to Self"                                           | 5     |
+
+### A sender of malicious messages
+
+| Threat                                             | Control                                                                                        | Phase |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- |
+| Active content in attachments (HTML, SVG, scripts) | Only safe raster image, audio and video types display inline; everything else is download-only | 2, 3  |
+| Misleading names or text                           | Names and text are always rendered as text; control characters are neutralised                 | 3     |
+| Oversized content                                  | Size limits and storage quotas                                                                 | 2     |
+
+### Someone who steals the database, a disk or a backup
+
+| Threat                                       | Control                                                                                                                                       | Phase |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Reading stored messages                      | Content is encrypted to the user's public key. The private key is stored only wrapped by a passkey, recovery code or passphrase               | 2     |
+| Guessing a weak passphrase offline           | Argon2id and a minimum strength                                                                                                               | 1     |
+| Reading phone numbers and push subscriptions | Encrypted with the master key, which lives outside the database                                                                               | 1     |
+| Stealing signal-cli's files                  | **Not prevented by the app.** These files are not encrypted, and hold device keys and contacts. Use an encrypted folder and encrypted backups | –     |
+
+### An app administrator (no access to the server itself)
+
+| Threat                                  | Control                                                                                                                   | Phase |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                      | 1, 2  |
+| Taking over an account through recovery | An admin reset destroys the wrapped keys and unlinks Signal, so it gives access to neither history nor the Signal account | 1, 5  |
+
+### The server administrator (root on the host)
+
+Root controls the machine, so the app **cannot** fully protect against them.
+
+- **Protected:** history stored earlier cannot be read just by copying files.
+- **Not protected:** root can intercept new messages while signal-cli and the app
+  handle them, misuse the linked Signal device, or serve changed app code that
+  steals a user's key at the next unlock.
+- **Always visible to root:** who has an account, timestamps, message sizes,
+  number of messages per chat, and signal-cli's contact data.
+
+Use an installation only if you trust the person who runs the server.
+
+### A TLS-terminating proxy or CDN
+
+This applies to any third party placed in front of the app that decrypts HTTPS.
+
+- **Protected:** stored messages and attachments pass through it encrypted, and
+  it never receives private keys, recovery codes or passphrases.
+- **Not protected:** it can read messages the user sends and the names of
+  contacts, steal session cookies, or change the app's code in transit.
+- **Caching:** every dynamic response carries `Cache-Control: no-store`, so
+  private content must not be cached. Only versioned, public app files are
+  cacheable. A proxy rule that overrides these headers would break this, so
+  configure it to respect origin headers. (Phase 0)
+
+## Other risks
+
+| Risk                                 | Control                                                                                                                                                            | Phase |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Vulnerable or malicious dependencies | Exact versions and a lockfile, no install scripts by default, images pinned by digest, automated scans                                                             | 0     |
+| Escape from a container              | Non-root, no capabilities, read-only filesystem, no privilege escalation                                                                                           | 0     |
+| Secrets or content in logs           | One logger that accepts only known event names and safe fields                                                                                                     | 1     |
+| Secrets in Git                       | Ignored local files, secret scanning in CI                                                                                                                         | 0     |
+| Messages lost while the app is down  | signal-api fetches messages only while the app is connected; until then they stay queued at Signal. A crash between receiving and storing can still lose a message | 5     |
+| Deleted content surviving on disk    | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
+| Push services learning content       | Opt-in; notifications say only "New message". The push service still sees timing and the browser's address                                                         | 6     |
+
+## Out of scope
+
+- A compromised browser, operating system or phone of the user.
+- Weaknesses in Signal itself or in signal-cli.
+- Voice and video calls, which are not supported.
+
+## Rules that follow from this
+
+1. Never implement cryptography; use libsodium and WebAuthn libraries.
+2. The server never receives a user's private key, recovery code or passphrase.
+3. Every query for user data takes the user ID from the session.
+4. Anything unexpected in configuration stops the app from starting.

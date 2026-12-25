@@ -1,0 +1,17 @@
+node_modules/
+.svelte-kit/
+build/
+test-results/
+playwright-report/
+coverage/
+
+# Local settings, secrets and data must never reach this public repository.
+.env
+.env.*
+!.env.example
+secrets/
+app-data/
+signal-data/
+*.db
+*.db-*
+compose.override.yaml

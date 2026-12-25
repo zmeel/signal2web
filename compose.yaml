@@ -1,0 +1,21 @@
+name: signal2web
+
+services:
+  app:
+    build: .
+    image: signal2web:local
+    restart: unless-stopped
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs: ['/tmp:size=64m,mode=1777,noexec,nosuid,nodev']
+    mem_limit: 1g
+    environment:
+      ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+    ports:
+      # Loopback only: reachable for a proxy on this machine, not from the network.
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }

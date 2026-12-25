@@ -1,0 +1,9 @@
+# Allow only what the build needs, so secrets and data can never enter an image.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!tsconfig.json
+!vite.config.ts
+!src
+!static
