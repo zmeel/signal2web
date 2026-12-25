@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "ORIGIN=http://localhost:5173 DATA_DIR=app-data MASTER_KEY_FILE=secrets/master.key vite dev",
     "build": "vite build",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit --project src/service-worker",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -29,6 +29,7 @@
     "libsodium-wrappers-sumo": "0.9.0",
     "qr": "0.7.2",
     "rate-limiter-flexible": "11.9.0",
+    "web-push": "4.0.0",
     "ws": "8.23.4",
     "zod": "4.6.7"
   },
@@ -40,6 +41,7 @@
     "@sveltejs/kit": "3.7.0",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "26.6.12",
+    "@types/web-push": "3.6.4",
     "@types/ws": "8.18.2",
     "eslint": "10.17.0",
     "eslint-plugin-svelte": "3.24.1",

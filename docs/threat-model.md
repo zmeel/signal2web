@@ -110,15 +110,18 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 
 ## Other risks
 
-| Risk                                 | Control                                                                                                                                                            | Phase |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| Vulnerable or malicious dependencies | Exact versions and a lockfile, no install scripts by default, images pinned by digest, automated scans                                                             | 0     |
-| Escape from a container              | Non-root, no capabilities, read-only filesystem, no privilege escalation                                                                                           | 0     |
-| Secrets or content in logs           | One logger that accepts only known event names and safe fields                                                                                                     | 1     |
-| Secrets in Git                       | Ignored local files, secret scanning in CI                                                                                                                         | 0     |
-| Messages lost while the app is down  | signal-api fetches messages only while the app is connected; until then they stay queued at Signal. A crash between receiving and storing can still lose a message | 5     |
-| Deleted content surviving on disk    | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
-| Push services learning content       | Opt-in; notifications say only "New message". The push service still sees timing and the browser's address                                                         | 6     |
+| Risk                                     | Control                                                                                                                                                            | Phase |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| Vulnerable or malicious dependencies     | Exact versions and a lockfile, no install scripts by default, images pinned by digest, automated scans                                                             | 0     |
+| Escape from a container                  | Non-root, no capabilities, read-only filesystem, no privilege escalation                                                                                           | 0     |
+| Secrets or content in logs               | One logger that accepts only known event names and safe fields                                                                                                     | 1     |
+| Secrets in Git                           | Ignored local files, secret scanning in CI                                                                                                                         | 0     |
+| Messages lost while the app is down      | signal-api fetches messages only while the app is connected; until then they stay queued at Signal. A crash between receiving and storing can still lose a message | 5     |
+| Deleted content surviving on disk        | SQLite `secure_delete`, removal of attachment files. Older backups keep it until they expire                                                                       | 4     |
+| Push services learning content           | Opt-in; a notification is an empty signal, and the browser itself shows "New message". See the limits below                                                        | 6     |
+| Requests to addresses inside the network | A browser may only register a notification address of a known push service, and redirects are not followed                                                         | 6     |
+| Filling the disk                         | Quota per user, also for files stored at the same time. Failed sign-ins are kept up to a maximum                                                                   | 6     |
+| Restoring an old backup                  | Brings back sessions, passkeys and accounts that were removed since. The guide says to check them                                                                  | 6     |
 
 ## Known limits of accounts
 
@@ -157,6 +160,21 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   with people who are not contacts yet.
 - **Timers are known from the first message on.** Signal does not tell the app the timer of
   a chat in advance, so a chat started here shows it only after a message has arrived.
+
+## Known limits of notifications
+
+- **Push services see timing.** Google, Mozilla, Apple or Microsoft can see when a user gets a
+  message, the address of the browser, and the origin and address of the server. Several messages
+  within a few seconds give one signal. Users who do not want this leave notifications off.
+- **They belong to a session.** When it ends in any way, the server forgets the browser's address.
+  A notification that was already on its way can still arrive.
+- **Addresses are secrets.** Whoever knows one still needs the server's private key to use it. Both
+  are encrypted with the master key.
+- **The background script does one thing.** It is installed only when notifications are turned on,
+  sees no requests of the page and stores nothing.
+- **The app can reach the internet**, which it needs only for this. If the app were taken over,
+  that connection could be used to leak what it handles. Without notifications, a firewall may
+  block it.
 
 ## Out of scope
 

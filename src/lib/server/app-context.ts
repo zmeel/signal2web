@@ -2,6 +2,9 @@ import { join } from 'node:path';
 import { WebAuthn } from './accounts/webauthn.ts';
 import { loadConfig, type Config } from './config.ts';
 import { LiveUpdates } from './messaging/live-updates.ts';
+import { Notifications } from './notifications/notifications.ts';
+import { loadPushKey } from './notifications/push-key.ts';
+import { createSendPush } from './notifications/send-push.ts';
 import { Challenges } from './security/challenges.ts';
 import { MasterKey } from './security/master-key.ts';
 import { RateLimits } from './security/rate-limits.ts';
@@ -20,6 +23,9 @@ export interface AppContext {
   readonly webAuthn: WebAuthn;
   readonly rateLimits: RateLimits;
   readonly liveUpdates: LiveUpdates;
+  readonly notifications: Notifications;
+  /** What browsers need for a subscription. */
+  readonly pushPublicKey: string;
   readonly signal: SignalGateway;
   /** Only when the server is connected to Signal. */
   readonly devices: SignalDevices | undefined;
@@ -38,6 +44,13 @@ function createSignalServices(apiUrl: string | undefined): SignalServices {
   return { signal: demo, devices: undefined, demo };
 }
 
+function createNotifications(origin: string, database: Database, masterKey: MasterKey) {
+  const key = loadPushKey(database, masterKey);
+  const send = createSendPush(origin, key);
+  const notifications = new Notifications({ database, masterKey }, send);
+  return { notifications, pushPublicKey: key.publicKey };
+}
+
 export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
   // New files, such as the database, are readable by the app's own user only.
   process.umask(0o077);
@@ -53,6 +66,7 @@ export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
     webAuthn: new WebAuthn(config.origin, new Challenges()),
     rateLimits: new RateLimits(),
     liveUpdates: new LiveUpdates(),
+    ...createNotifications(config.origin, database, masterKey),
     ...createSignalServices(config.signalApiUrl)
   };
 }

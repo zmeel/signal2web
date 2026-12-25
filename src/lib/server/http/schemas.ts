@@ -1,6 +1,7 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
 import { confirmationCodeLength } from '../../shared/linking.ts';
+import { isPushService } from '../notifications/push-services.ts';
 import {
   maximumAttachments,
   maximumBulkSize,
@@ -153,6 +154,9 @@ export const readMark = z.object({
   address,
   until: timestamp,
   messages: z.array(z.object({ author: address, sentAt: timestamp })).max(maximumReadMessages)
+});
+export const pushSubscription = z.object({
+  endpoint: z.string().max(2000).refine(isPushService)
 });
 export const chatAddress = z.object({ address });
 export const linkingConfirmation = z.object({

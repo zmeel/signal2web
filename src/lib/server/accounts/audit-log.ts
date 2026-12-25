@@ -2,6 +2,8 @@ import { execute, queryAll, type Database } from '../storage/database.ts';
 import { day } from '../security/durations.ts';
 
 const retention = 90 * day;
+/** Anyone can cause these, so they must not be able to fill the disk. */
+const maximumFailures = 10_000;
 
 /** A fixed list: free text could smuggle private content into the trail. */
 export type AuditEvent =
@@ -81,4 +83,10 @@ export function listAuditEntriesAbout(
 
 export function deleteOldAuditEntries(database: Database): void {
   execute(database, 'DELETE FROM audit_events WHERE happened_at < ?', Date.now() - retention);
+  // Only the failures: otherwise, causing many of them would erase all other traces.
+  const failures = `SELECT id FROM audit_events
+                    WHERE event IN ('sign_in_failed', 'recovery_failed')`;
+  const sql = `DELETE FROM audit_events
+               WHERE id IN (${failures} ORDER BY id DESC LIMIT -1 OFFSET ?)`;
+  execute(database, sql, maximumFailures);
 }

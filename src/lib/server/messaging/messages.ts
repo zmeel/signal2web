@@ -138,3 +138,9 @@ export function startTimers(database: Database, userId: string, chatId: string):
                  AND sent_at <= (SELECT read_until FROM chats WHERE chats.id = chat_id)`;
   execute(database, sql, Date.now(), userId, chatId);
 }
+
+export function isUnread(database: Database, userId: string, id: string): boolean {
+  const sql = `SELECT 1 FROM messages JOIN chats ON chats.id = chat_id
+               WHERE messages.id = ? AND messages.user_id = ? AND sent_at > read_until`;
+  return queryOne(database, sql, id, userId) !== undefined;
+}

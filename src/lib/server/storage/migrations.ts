@@ -187,5 +187,19 @@ export const migrations: readonly string[] = [
     FOREIGN KEY (message_id, user_id) REFERENCES messages (id, user_id) ON DELETE CASCADE
   ) STRICT;
   CREATE INDEX message_edits_by_message ON message_edits (message_id);
+  `,
+  `
+  -- Identifies this server to push services. The private part needs the master key.
+  CREATE TABLE push_key (
+    public_key TEXT NOT NULL,
+    encrypted_private_key BLOB NOT NULL
+  ) STRICT;
+
+  -- Ends together with the session, so signing out also stops the notifications.
+  CREATE TABLE push_subscriptions (
+    session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+    endpoint_fingerprint BLOB NOT NULL UNIQUE,
+    encrypted_endpoint BLOB NOT NULL
+  ) STRICT;
   `
 ];

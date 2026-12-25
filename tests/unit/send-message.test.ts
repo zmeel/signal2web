@@ -135,3 +135,17 @@ test('files that wait to be sent count towards the storage limit', async () => {
   expect(usedStorage(context.database, alice.id)).toBeGreaterThan(5000);
   expect(usedStorage(context.database, bob.id)).toBe(0);
 });
+
+test('files that are stored at the same time cannot exceed the limit together', async () => {
+  // About ten kilobytes, which leaves room for one of the files.
+  const { context } = createTestApp({ STORAGE_PER_USER_GB: '0.00001' });
+  const alice = await addLinkedUser(context, 'Alice');
+  const attempts = Array.from({ length: 5 }, () => upload(context, alice, new Uint8Array(6000)));
+  const results = await Promise.allSettled(attempts);
+  expect(results.filter(({ status }) => status === 'fulfilled').length).toBeLessThanOrEqual(1);
+  // Failed attempts do not take up any space afterwards.
+  if (usedStorage(context.database, alice.id) === 0) {
+    await upload(context, alice, new Uint8Array(6000));
+  }
+  expect(usedStorage(context.database, alice.id)).toBeGreaterThan(6000);
+});

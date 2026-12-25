@@ -1,7 +1,7 @@
 import type { ErrorCode } from '#lib/server/request-error.ts';
 
 /** "unexpected" is an answer that this app did not write, such as an error page of a proxy. */
-export type ApiErrorCode = ErrorCode | 'unavailable' | 'unexpected';
+export type ApiErrorCode = ErrorCode | 'unavailable' | 'unexpected' | 'push_unavailable';
 
 export class ApiError extends Error {
   override readonly name = 'ApiError';

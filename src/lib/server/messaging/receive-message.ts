@@ -51,6 +51,8 @@ async function storeIncoming(
       saveChatAndMessage(context, recipient, incoming, attachments)
     );
     publish(context, userId, { chats: [chatId], messages: [messageId] });
+    // Without an author, it is the user's own message from another device.
+    if (incoming.author) context.notifications.announce(userId, messageId);
   } catch (error) {
     await discardAttachments(context, attachments);
     throw error;

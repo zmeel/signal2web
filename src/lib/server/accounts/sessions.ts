@@ -48,15 +48,21 @@ export function createSession(
   return token;
 }
 
+/** What makes a session valid, for a query that joins sessions and users. */
+export const activeSessions = 'is_disabled = 0 AND sessions.created_at > ? AND last_seen_at > ?';
+
+export function activeSessionLimits(): [number, number] {
+  return [Date.now() - sessionLifetime, Date.now() - idleLifetime];
+}
+
 const selectValidSession = `
   SELECT sessions.id, user_id, name, is_admin, last_seen_at, authenticated_at
   FROM sessions JOIN users ON users.id = sessions.user_id
-  WHERE token_hash = ? AND is_disabled = 0
-    AND sessions.created_at > ? AND last_seen_at > ?`;
+  WHERE token_hash = ? AND ${activeSessions}`;
 
 export function findSession(database: Database, token: string): Session | undefined {
   const now = Date.now();
-  const limits = [now - sessionLifetime, now - idleLifetime];
+  const limits = activeSessionLimits();
   const row = queryOne<SessionRow>(database, selectValidSession, hashToken(token), ...limits);
   if (!row) return undefined;
   if (row.last_seen_at < now - lastSeenPrecision) touchSession(database, row.id, now);
@@ -75,10 +81,8 @@ function touchSession(database: Database, id: string, now: number): void {
 /** For connections that stay open: tells whether the session has been ended meanwhile. */
 export function isSessionActive(database: Database, id: string): boolean {
   const sql = `SELECT 1 FROM sessions JOIN users ON users.id = user_id
-               WHERE sessions.id = ? AND is_disabled = 0
-                 AND sessions.created_at > ? AND last_seen_at > ?`;
-  const limits = [Date.now() - sessionLifetime, Date.now() - idleLifetime];
-  return queryOne(database, sql, id, ...limits) !== undefined;
+               WHERE sessions.id = ? AND ${activeSessions}`;
+  return queryOne(database, sql, id, ...activeSessionLimits()) !== undefined;
 }
 
 /** Sensitive changes need a fresh passkey check, so an unattended browser is not enough. */

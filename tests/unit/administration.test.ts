@@ -5,13 +5,17 @@ import {
   removeUser,
   resetUser
 } from '../../src/lib/server/accounts/administration.ts';
-import { listAuditEntries } from '../../src/lib/server/accounts/audit-log.ts';
+import {
+  deleteOldAuditEntries,
+  listAuditEntries,
+  recordAudit
+} from '../../src/lib/server/accounts/audit-log.ts';
 import { requireInvite } from '../../src/lib/server/accounts/invites.ts';
 import { findPublicKey, listKeyWraps } from '../../src/lib/server/accounts/key-wraps.ts';
 import { deletePasskey, listPasskeys } from '../../src/lib/server/accounts/passkeys.ts';
 import { requireUserByRecoveryVerifier } from '../../src/lib/server/accounts/recovery.ts';
 import { findUser } from '../../src/lib/server/accounts/users.ts';
-import { queryOne } from '../../src/lib/server/storage/database.ts';
+import { inTransaction, queryOne } from '../../src/lib/server/storage/database.ts';
 import { addTestUser, openTestDatabase } from './support/accounts.ts';
 
 function setUp() {
@@ -74,4 +78,16 @@ test('an invite records whether the new user becomes an administrator', () => {
   const { database, by } = setUp();
   expect(requireInvite(database, inviteUser(database, false, by)).isAdmin).toBe(false);
   expect(requireInvite(database, inviteUser(database, true, by)).isAdmin).toBe(true);
+});
+
+test('a flood of failed attempts can neither fill the disk nor erase other traces', () => {
+  const { database, user, by } = setUp();
+  changeUserDisabled(database, user.id, true, by);
+  inTransaction(database, () => {
+    for (let count = 0; count < 10_050; count += 1) recordAudit(database, 'sign_in_failed', {});
+  });
+  deleteOldAuditEntries(database);
+  const entries = listAuditEntries(database, 20_000);
+  expect(entries).toHaveLength(10_001);
+  expect(entries.at(-1)?.event).toBe('account_disabled');
 });

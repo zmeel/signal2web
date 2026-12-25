@@ -24,5 +24,5 @@ export const contentSecurityPolicy: Directives = {
   'form-action': ['self'],
   'frame-ancestors': ['none'],
   'require-trusted-types-for': ['script'],
-  'trusted-types': ['svelte-trusted-html']
+  'trusted-types': ['svelte-trusted-html', 'service-worker']
 };

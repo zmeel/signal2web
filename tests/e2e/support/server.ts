@@ -23,6 +23,6 @@ export function createInviteOnLinkedServer(...command: string[]): string {
 /** Pretends that everyone signed in long ago, instead of waiting ten minutes. */
 export function forgetRecentSignIns(): void {
   const sql = 'UPDATE sessions SET authenticated_at = 0';
-  const script = `new (require('node:sqlite').DatabaseSync)('/data/signal2web.db').exec('${sql}')`;
+  const script = `new (require('node:sqlite').DatabaseSync)('/data/signal2web.db', { timeout: 5000 }).exec('${sql}')`;
   runNode('app', '-e', script);
 }
