@@ -28,8 +28,16 @@ async function openSettings(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Settings' }).click();
 }
 
-const shownNotifications = (page: Page) =>
+/**
+ * Waits until the browser has the notification. Asking which ones are shown any earlier
+ * makes Chrome forget the one that is on its way.
+ */
+const nextNotification = (page: Page) =>
   page.evaluate(async () => {
+    await new Promise((resolve) => {
+      navigator.serviceWorker.addEventListener('message', resolve, { once: true });
+      navigator.serviceWorker.startMessages();
+    });
     const registration = await navigator.serviceWorker.ready;
     const shown = await registration.getNotifications();
     return shown.map(({ title, body }) => ({ title, body }));
@@ -58,11 +66,25 @@ test('notifications can be turned on, say nothing private, and can be turned off
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Turn on notifications' }).click();
   await expect(page.getByText('Notifications in this browser are on')).toBeVisible();
-  await deliverPush(page);
-  const expected = [{ title: 'New message', body: 'Open Signal2Web to read it.' }];
-  await expect.poll(() => shownNotifications(page)).toEqual(expected);
+  const [shown] = await Promise.all([nextNotification(page), deliverPush(page)]);
+  expect(shown).toEqual([{ title: 'New message', body: 'Open Signal2Web to read it.' }]);
   await page.getByRole('button', { name: 'Turn off notifications' }).click();
   await expect(page.getByText('Notifications in this browser are off')).toBeVisible();
+});
+
+test('a test shows how far a notification gets', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Turn on notifications' }).click();
+  // The invented address does not exist, or cannot be reached from here.
+  await page.getByRole('button', { name: 'Send a test notification' }).click();
+  await expect(page.getByText('The notification service did not accept this')).toBeVisible({
+    timeout: 15_000
+  });
+  // Pretends that the push service did pass on the test.
+  await page.route('**/api/account/notifications/test', (route) => route.fulfill({ json: {} }));
+  await page.getByRole('button', { name: 'Send a test notification' }).click();
+  await deliverPush(page);
+  await expect(page.getByText('The test arrived in this browser')).toBeVisible();
 });
 
 test('refuses to send notifications to anything but a push service', async ({ page }) => {

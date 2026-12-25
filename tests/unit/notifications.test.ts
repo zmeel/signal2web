@@ -100,6 +100,18 @@ test('forgets a browser that has gone, and survives a failing service', async ()
   expect(hasSubscription(context.database, sessionId)).toBe(false);
 });
 
+test('a test goes only to the browser that asked, and reports a refusal', async () => {
+  const { context, send, alice, bob } = await setUp();
+  const { notifications } = context;
+  const phone = subscribe(context, alice, 'phone');
+  subscribe(context, alice, 'laptop');
+  await notifications.sendTest(alice.id, phone.sessionId);
+  expect(send.mock.calls).toEqual([[phone.endpoint]]);
+  await expect(notifications.sendTest(bob.id, phone.sessionId)).rejects.toThrow('push_refused');
+  send.mockResolvedValueOnce('gone');
+  await expect(notifications.sendTest(alice.id, phone.sessionId)).rejects.toThrow('push_refused');
+});
+
 test('a browser that changes hands belongs to the last session only', async () => {
   const { context, alice, bob } = await setUp();
   const first = subscribe(context, alice, 'shared');

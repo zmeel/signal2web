@@ -23,6 +23,7 @@ const statusByCode = {
   storage_full: 409,
   send_failed: 424,
   signal_unavailable: 424,
+  push_refused: 424,
   too_many_requests: 429
 } as const;
 

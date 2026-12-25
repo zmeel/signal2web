@@ -1,6 +1,7 @@
 import type { AppContext } from '../app-context.ts';
 import { describeError, log } from '../logger.ts';
 import { isUnread } from '../messaging/messages.ts';
+import { RequestError } from '../request-error.ts';
 import type { SendPush } from './send-push.ts';
 import { deleteSubscription, listSubscriptions, type Subscription } from './subscriptions.ts';
 
@@ -31,6 +32,14 @@ export class Notifications {
     setTimeout(() => void this.#notify(userId), this.#delay).unref();
   }
 
+  /** Unlike other notifications, this one reports whether the push service accepted it. */
+  async sendTest(userId: string, sessionId: string): Promise<void> {
+    const { database, masterKey } = this.#storage;
+    const subscriptions = listSubscriptions(database, masterKey, userId);
+    const own = subscriptions.find((subscription) => subscription.sessionId === sessionId);
+    if (!own || !(await this.#notifyOne(own))) throw new RequestError('push_refused');
+  }
+
   async #notify(userId: string): Promise<void> {
     const messages = this.#waiting.get(userId) ?? [];
     this.#waiting.delete(userId);
@@ -44,12 +53,15 @@ export class Notifications {
     }
   }
 
-  async #notifyOne({ sessionId, endpoint }: Subscription): Promise<void> {
+  /** Returns whether it was sent. */
+  async #notifyOne({ sessionId, endpoint }: Subscription): Promise<boolean> {
     try {
       const result = await this.#send(endpoint);
       if (result === 'gone') deleteSubscription(this.#storage.database, sessionId);
+      return result === 'sent';
     } catch (error) {
       log('notification_failed', describeError(error));
+      return false;
     }
   }
 }

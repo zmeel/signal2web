@@ -240,6 +240,8 @@ seconds gives no notification.
 
 - **iPhone and iPad:** first add the site to the Home Screen with the Share button, and open it
   from there.
+- **No pop-up?** Choose **Send a test notification** in the settings. It says whether the test
+  arrived in your browser. If it did, your computer or phone holds it back.
 - **They end with the session:** when you sign out, or when you have not opened the app for
   seven days. After signing in again in the same browser, they come back by themselves.
 - **The maker of the browser delivers them.** Google, Mozilla, Apple or Microsoft can see when

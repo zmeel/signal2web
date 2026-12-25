@@ -1,7 +1,11 @@
+import { version } from '$app/env';
 import { ApiError, callApi } from './api.ts';
 
 const path = '/api/account/notifications';
-const workerPath = '/service-worker.js';
+/** With the version, so that no proxy can hold on to an old one. */
+const workerPath = `/service-worker.js?version=${version}`;
+/** Most notifications take less than a second. */
+const testPeriod = 15_000;
 /** Remembers in this browser who turned notifications on, for after signing in again. */
 const storageKey = 'notifications-for';
 
@@ -25,15 +29,19 @@ export function checkNotificationSupport(): NotificationSupport {
 }
 
 /** Trusted Types blocks loading scripts from text, except through a policy like this one. */
-function trustedWorkerPath(): string {
+function createTrustedPath(): string {
   const { trustedTypes } = window as { trustedTypes?: PolicyFactory };
   const rules = { createScriptURL: () => workerPath };
   return trustedTypes?.createPolicy('service-worker', rules).createScriptURL('') ?? workerPath;
 }
 
+/** Remembered, because a policy can be created only once. */
+let trustedPath: string | undefined;
+
 async function registerWorker(): Promise<ServiceWorkerRegistration> {
-  const existing = await navigator.serviceWorker.getRegistration();
-  if (!existing) await navigator.serviceWorker.register(trustedWorkerPath());
+  trustedPath ??= createTrustedPath();
+  // Does nothing when this version is there already.
+  await navigator.serviceWorker.register(trustedPath);
   return navigator.serviceWorker.ready;
 }
 
@@ -75,7 +83,27 @@ export async function turnOffNotifications(): Promise<void> {
 export async function renewNotifications(userId: string): Promise<void> {
   if (localStorage.getItem(storageKey) !== userId) return;
   const subscription = await findSubscription();
-  if (subscription) await callApi('PUT', path, { endpoint: subscription.endpoint });
+  if (!subscription) return;
+  await registerWorker();
+  await callApi('PUT', path, { endpoint: subscription.endpoint });
+}
+
+/**
+ * Returns whether the notification reached this browser. Whether it was also shown is up
+ * to the computer or phone, and cannot be found out from here.
+ */
+export async function testNotifications(): Promise<boolean> {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const receive = ({ data }: MessageEvent<unknown>) => data === 'push-received' && resolve(true);
+  navigator.serviceWorker.addEventListener('message', receive);
+  navigator.serviceWorker.startMessages();
+  try {
+    await callApi('POST', `${path}/test`);
+    setTimeout(() => resolve(false), testPeriod);
+    return await promise;
+  } finally {
+    navigator.serviceWorker.removeEventListener('message', receive);
+  }
 }
 
 /** For when the user looks at the page, and so has seen that there is something new. */

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import {
     checkNotificationSupport,
+    testNotifications,
     turnOffNotifications,
     turnOnNotifications,
     type NotificationSupport
@@ -20,13 +21,29 @@
   };
 
   const task = new Task();
+  let outcome = $state('');
   let support = $state<NotificationSupport>('available');
 
   onMount(() => {
     support = checkNotificationSupport();
   });
 
+  const outcomes = {
+    arrived:
+      'The test arrived in this browser. If you did not see it, your computer or phone holds it ' +
+      'back. Look at its notification settings for this browser, and at Do Not Disturb or Focus.',
+    lost:
+      'The test was sent, but did not arrive in this browser. Turn notifications off and on ' +
+      'again. A VPN, firewall or ad blocker can also stop them.'
+  };
+
+  async function sendTest() {
+    outcome = '';
+    outcome = (await testNotifications()) ? outcomes.arrived : outcomes.lost;
+  }
+
   async function change() {
+    outcome = '';
     if (push.isOn) await turnOffNotifications();
     else await turnOnNotifications(userId, push.publicKey);
     support = checkNotificationSupport();
@@ -48,9 +65,17 @@
   {#if support !== 'available' && !push.isOn}
     <p>{obstacles[support]}</p>
   {:else}
-    <button disabled={task.isRunning} onclick={() => task.run(change)}>
-      {push.isOn ? 'Turn off notifications' : 'Turn on notifications'}
-    </button>
+    <div class="row">
+      <button disabled={task.isRunning} onclick={() => task.run(change)}>
+        {push.isOn ? 'Turn off notifications' : 'Turn on notifications'}
+      </button>
+      {#if push.isOn}
+        <button disabled={task.isRunning} onclick={() => task.run(sendTest)}>
+          Send a test notification
+        </button>
+      {/if}
+    </div>
   {/if}
+  <p role="status">{outcome}</p>
   <FailureMessage message={task.failure} />
 </section>

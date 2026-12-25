@@ -17,9 +17,19 @@ async function openApp(): Promise<void> {
   await (pages[0]?.focus() ?? self.clients.openWindow('/'));
 }
 
+/** Lets an open page know that the signal arrived, which it needs for a test. */
+async function reportArrival(): Promise<void> {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const page of pages) page.postMessage('push-received');
+}
+
+// A new version has nothing to wait for, because it does not handle pages.
+self.addEventListener('install', () => void self.skipWaiting());
+
 // Browsers require a visible notification for each signal, even while a page is open.
 self.addEventListener('push', (event) => {
-  event.waitUntil(self.registration.showNotification('New message', details));
+  const shown = self.registration.showNotification('New message', details);
+  event.waitUntil(shown.finally(reportArrival));
 });
 
 self.addEventListener('notificationclick', (event) => {
