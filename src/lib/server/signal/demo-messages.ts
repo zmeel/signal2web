@@ -10,6 +10,9 @@ export interface DemoMessage {
   readonly text: string;
   readonly quotes?: DemoMessage;
   readonly file?: 'packing-list.txt' | 'sunrise.png';
+  /** In seconds. */
+  readonly expiresIn?: number;
+  readonly isDeleted?: true;
   readonly reactions?: readonly { readonly author: Person | undefined; readonly emoji: string }[];
 }
 
@@ -20,6 +23,8 @@ const miraChat = { kind: 'direct', address: mira.address, title: mira.name } as 
 const joostChat = { kind: 'direct', address: joost.address, title: joost.name } as const;
 const hikers = { kind: 'group', address: 'demo-hikers', title: 'Weekend hikers' } as const;
 const bookClub = { kind: 'group', address: 'demo-books', title: 'Book club' } as const;
+
+const anaChat = { kind: 'direct', address: ana.address, title: ana.name } as const;
 
 const tent: DemoMessage = {
   chat: miraChat,
@@ -74,7 +79,21 @@ export const demoMessages: readonly DemoMessage[] = [
     text: 'Look at this view! More on https://example.com/sunrise',
     file: 'sunrise.png'
   },
+  {
+    chat: anaChat,
+    author: ana,
+    age: 40 * minute,
+    text: 'This message disappears one minute after you have read it.',
+    expiresIn: 60
+  },
   packingList,
+  {
+    chat: hikers,
+    author: ana,
+    age: 150 * minute,
+    text: 'Sent to the wrong group',
+    isDeleted: true
+  },
   {
     chat: hikers,
     author: mira,
@@ -93,10 +112,13 @@ export const extraDemoMessage: DemoMessage = {
 };
 
 /** Whoever answers in the given chat. */
-export function findDemoPartner(address: string): Pick<DemoMessage, 'chat'> & { author: Person } {
-  const partners = [
+export function findDemoPartner(
+  address: string
+): Pick<DemoMessage, 'chat' | 'expiresIn'> & { author: Person } {
+  const partners: ReturnType<typeof findDemoPartner>[] = [
     { chat: miraChat, author: mira },
     { chat: joostChat, author: joost },
+    { chat: anaChat, author: ana, expiresIn: 60 },
     { chat: hikers, author: joost },
     { chat: bookClub, author: ana }
   ];

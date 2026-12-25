@@ -9,7 +9,8 @@ import { deleteUpload, findUpload, type StoredAttachment } from './attachments.t
 import { messageFingerprint } from './fingerprints.ts';
 import { findMessageId } from './messages.ts';
 import { requireOwnChat, throughSignal } from './outgoing.ts';
-import { publishChange, storeMessage, type MessageToStore } from './store-message.ts';
+import { publish } from './publish.ts';
+import { storeMessage, type MessageToStore } from './store-message.ts';
 
 /** Sends a message through Signal, and then stores it like any other message. */
 export async function sendMessage(
@@ -18,7 +19,7 @@ export async function sendMessage(
   chatId: string,
   draft: OutgoingMessage
 ): Promise<void> {
-  requireOwnChat(context, userId, chatId, draft.address);
+  const { expiresIn } = requireOwnChat(context, userId, chatId, draft.address);
   const publicKey = findPublicKey(context.database, userId);
   if (!publicKey) throw new RequestError('not_found');
   // Everything that can be refused is checked before anything is sent.
@@ -29,7 +30,8 @@ export async function sendMessage(
   const sentAt = await throughSignal(context, userId, send);
   const target = { author: undefined, sentAt };
   const fingerprint = messageFingerprint(context, userId, draft.address, target);
-  store(context, { userId, chatId, publicKey, fingerprint, sentAt, content, files });
+  const identity = { userId, chatId, publicKey, fingerprint };
+  store(context, { ...identity, sentAt, content, files, expiresIn });
 }
 
 function store(context: AppContext, message: MessageToStore): void {
@@ -39,7 +41,7 @@ function store(context: AppContext, message: MessageToStore): void {
     for (const { id } of files) deleteUpload(database, userId, id);
     return storeMessage(database, message);
   });
-  publishChange(context, userId, chatId, messageId);
+  publish(context, userId, { chats: [chatId], messages: [messageId] });
 }
 
 function requireUpload({ database }: AppContext, userId: string, id: string): StoredAttachment {

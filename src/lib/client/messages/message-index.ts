@@ -26,6 +26,16 @@ export class MessageIndex {
     this.#entries.set(message.messageId, { message, folded });
   }
 
+  forget(isRemoved: (message: Message) => boolean): void {
+    for (const [id, { message }] of this.#entries) {
+      if (isRemoved(message)) this.#entries.delete(id);
+    }
+  }
+
+  clear(): void {
+    this.#entries.clear();
+  }
+
   /** Finds messages that contain all words, newest first. */
   find(query: string): Message[] {
     const words = fold(query).split(/\s+/).filter(Boolean);
@@ -37,10 +47,9 @@ export class MessageIndex {
     return messages.slice(0, maximumResults);
   }
 
-  /** The messages of a chat from the newest back to the given one, newest first. */
-  backTo({ chatId, sentAt }: Message): Message[] {
+  /** The messages of a source from the newest back to the given one, newest first. */
+  backTo({ sentAt }: Message, includes: (message: Message) => boolean): Message[] {
     const all = [...this.#entries.values()].map(({ message }) => message);
-    const wanted = all.filter((one) => one.chatId === chatId && one.sentAt >= sentAt);
-    return wanted.toSorted(byNewest);
+    return all.filter((one) => one.sentAt >= sentAt && includes(one)).toSorted(byNewest);
   }
 }

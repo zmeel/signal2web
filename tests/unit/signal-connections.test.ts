@@ -16,7 +16,7 @@ test('receives for accounts that were linked before a restart', async () => {
   const alice = await addLinkedUser(context, 'Alice');
   new SignalConnections(context).start();
   context.demo.deliverHistory(alice.number);
-  const areAllThere = () => expect(listChats(context.database, alice.id)).toHaveLength(4);
+  const areAllThere = () => expect(listChats(context.database, alice.id)).toHaveLength(5);
   await vi.waitFor(areAllThere, { timeout: 4000 });
 });
 

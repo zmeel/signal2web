@@ -30,3 +30,17 @@ export function formatDay(timestamp: number): string {
   if (days <= 0) return 'Today';
   return days === 1 ? 'Yesterday' : longDate.format(timestamp);
 }
+
+const units = [
+  ['week', 604_800],
+  ['day', 86_400],
+  ['hour', 3600],
+  ['minute', 60]
+] as const;
+
+/** In the largest unit that fits exactly, such as "4 weeks" or "90 minutes". */
+export function formatDuration(seconds: number): string {
+  const [unit, size] = units.find(([, length]) => seconds % length === 0) ?? ['second', 1];
+  const options = { style: 'unit', unit, unitDisplay: 'long' } as const;
+  return new Intl.NumberFormat('en-GB', options).format(seconds / size);
+}

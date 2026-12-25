@@ -76,7 +76,7 @@ test('another user cannot read chats, messages or attachments', async ({ page, n
   await expect(newDevice.getByText('There are no chats yet.')).toBeVisible();
 });
 
-test('another user cannot send, react or mark as read', async ({ page, newDevice }) => {
+test('another user cannot send, react, mark as read or delete', async ({ page, newDevice }) => {
   await openDemo(page);
   await openDemo(newDevice);
   const chatId = await chatButton(page, 'Mira Demo').getAttribute('data-chat');
@@ -84,7 +84,8 @@ test('another user cannot send, react or mark as read', async ({ page, newDevice
   const requests = {
     messages: { address: 'demo-mira', text: 'Hi', quote: null, attachments: [] },
     reactions: { address: 'demo-mira', target, emoji: '👍', isRemoved: false },
-    read: { until: 1 }
+    read: { until: 1 },
+    'remote-deletions': { address: 'demo-mira', sentAt: 1 }
   };
   for (const [action, body] of Object.entries(requests)) {
     const input = { path: `/api/chats/${chatId}/${action}`, body: JSON.stringify(body) };

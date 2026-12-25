@@ -2,13 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { enrol } from './support/accounts.ts';
 import { addAuthenticator } from './support/authenticator.ts';
-import { message, openDemo } from './support/chats.ts';
+import { chatButton, message, openChat, openDemo } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
 async function expectAccessible(page: Page): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
+    // Without motion, because colours that are still fading cannot be judged.
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   }
@@ -31,6 +32,22 @@ test('chats have no detectable accessibility problems', async ({ page }) => {
   const target = message(page, 'Chocolate is the important part.');
   await target.getByRole('button', { name: 'Reply' }).click();
   await target.getByRole('button', { name: 'React' }).click();
+  await expectAccessible(page);
+});
+
+test('selecting and deleting have no detectable accessibility problems', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('button', { name: 'Select chats' }).click();
+  await chatButton(page, 'Book club').click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Open the archive' }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Leave the archive' }).click();
+  await openChat(page, 'Weekend hikers');
+  await page.getByRole('button', { name: 'Select messages' }).click();
+  await page.getByRole('checkbox').last().check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Delete…' }).click();
   await expectAccessible(page);
 });
 

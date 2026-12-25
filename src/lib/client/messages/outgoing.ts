@@ -54,6 +54,7 @@ export async function toggleReaction(chat: Chat, message: Message, emoji: string
 }
 
 /** One line that stands for the whole message, such as in the list of chats. */
-export function previewText({ text, attachments }: Message): string {
+export function previewText({ text, attachments, isDeleted }: Message): string {
+  if (isDeleted) return 'Message deleted';
   return text || attachments.map(({ name }) => name).join(', ');
 }

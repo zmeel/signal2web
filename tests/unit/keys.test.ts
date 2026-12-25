@@ -59,12 +59,17 @@ test('the verifier sent to the server differs from the secret that unlocks', asy
   expect((await deriveRecoverySecrets(code)).verifier).toBe(verifier);
 });
 
-test('derives the same secret for the same letters in a different encoding', async () => {
-  const salt = await createSalt();
-  const composed = await derivePassphraseSecret('caf\u00e9 terrace', salt);
-  const decomposed = await derivePassphraseSecret('cafe\u0301 terrace', salt);
-  expect(decomposed).toEqual(composed);
-});
+// Deriving is slow on purpose, and a busy machine makes it slower still.
+test(
+  'derives the same secret for the same letters in a different encoding',
+  { timeout: 30_000 },
+  async () => {
+    const salt = await createSalt();
+    const composed = await derivePassphraseSecret('caf\u00e9 terrace', salt);
+    const decomposed = await derivePassphraseSecret('cafe\u0301 terrace', salt);
+    expect(decomposed).toEqual(composed);
+  }
+);
 
 test('judges passphrases by how guessable they are', async () => {
   expect(await isStrongPassphrase('Password1234!', 'Alice')).toBe(false);

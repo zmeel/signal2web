@@ -9,6 +9,8 @@ interface MessageRow {
   chat_id: string;
   sent_at: number;
   sealed: Uint8Array;
+  is_archived: number;
+  expires_in: number | null;
 }
 
 export interface NewMessage {
@@ -18,6 +20,8 @@ export interface NewMessage {
   readonly fingerprint: Uint8Array;
   readonly sentAt: number;
   readonly sealed: Uint8Array;
+  readonly expiresIn: number | null;
+  readonly expiresAt: number | null;
 }
 
 /** Points just past the last message of a page. Two messages can share a timestamp. */
@@ -29,11 +33,14 @@ export interface PagePosition {
 export interface PageRequest {
   /** Leave out for the messages of all chats together. */
   readonly chatId?: string;
+  /** Leave out for messages in and out of the archive together. */
+  readonly isArchived?: boolean;
   readonly before?: PagePosition | undefined;
   readonly size: number;
 }
 
-const selectMessages = 'SELECT id, user_id, chat_id, sent_at, sealed FROM messages';
+const selectMessages = `
+  SELECT id, user_id, chat_id, sent_at, sealed, is_archived, expires_in FROM messages`;
 const start: PagePosition = { sentAt: Number.MAX_SAFE_INTEGER, id: '' };
 
 function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
@@ -42,6 +49,8 @@ function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
     chatId: row.chat_id,
     sentAt: row.sent_at,
     sealed: encodeBytes(row.sealed),
+    isArchived: row.is_archived === 1,
+    expiresIn: row.expires_in,
     reactions: listReactions(database, row.user_id, row.id)
   };
 }
@@ -50,10 +59,12 @@ function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
 export function listMessages(
   database: Database,
   userId: string,
-  { chatId, before = start, size }: PageRequest
+  { chatId, isArchived, before = start, size }: PageRequest
 ): MessagePage {
+  const inChat = chatId ? 'AND chat_id = ?' : '';
+  const inArchive = isArchived === undefined ? '' : `AND is_archived = ${isArchived ? 1 : 0}`;
   const sql = `${selectMessages}
-               WHERE user_id = ? AND (sent_at, id) < (?, ?) ${chatId ? 'AND chat_id = ?' : ''}
+               WHERE user_id = ? AND (sent_at, id) < (?, ?) ${inArchive} ${inChat}
                ORDER BY sent_at DESC, id DESC LIMIT ?`;
   const values = [userId, before.sentAt, before.id, ...(chatId ? [chatId] : []), size + 1];
   const rows = queryAll<MessageRow>(database, sql, ...values);
@@ -87,9 +98,23 @@ export function findMessageId(
 export function insertMessage(database: Database, message: NewMessage): void {
   execute(
     database,
-    `INSERT INTO messages (id, user_id, chat_id, message_fingerprint, sent_at, sealed)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO messages (id, user_id, chat_id, message_fingerprint, sent_at, sealed,
+                           expires_in, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ...[message.id, message.userId, message.chatId],
-    ...[message.fingerprint, message.sentAt, message.sealed]
+    ...[message.fingerprint, message.sentAt, message.sealed],
+    ...[message.expiresIn, message.expiresAt]
   );
+}
+
+/**
+ * Starts the timers of disappearing messages up to where the chat has been read. Also
+ * needed for a message that arrives late, in a part that was read before.
+ */
+export function startTimers(database: Database, userId: string, chatId: string): void {
+  const sql = `UPDATE messages SET expires_at = ? + expires_in * 1000
+               WHERE user_id = ? AND chat_id = ? AND expires_in IS NOT NULL
+                 AND expires_at IS NULL
+                 AND sent_at <= (SELECT read_until FROM chats WHERE chats.id = chat_id)`;
+  execute(database, sql, Date.now(), userId, chatId);
 }

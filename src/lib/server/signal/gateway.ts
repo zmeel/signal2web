@@ -7,6 +7,8 @@ export interface SignalGateway {
   /** Returns the time that Signal gave to the message, which is part of its identity. */
   send(number: string, message: MessageToSend): Promise<number>;
   react(number: string, reaction: ReactionToSend): Promise<void>;
+  /** Works for messages of the user only. */
+  deleteForEveryone(number: string, chatAddress: string, sentAt: number): Promise<void>;
   readAttachment(id: string): AsyncIterable<Uint8Array>;
   /** Removes the service's own, unencrypted copy. */
   deleteAttachment(id: string): Promise<void>;
@@ -14,7 +16,9 @@ export interface SignalGateway {
 
 export type IncomingEvent =
   | { readonly type: 'message'; readonly message: IncomingMessage }
-  | { readonly type: 'reaction'; readonly reaction: IncomingReaction };
+  | { readonly type: 'reaction'; readonly reaction: IncomingReaction }
+  | { readonly type: 'deletion'; readonly deletion: IncomingDeletion }
+  | { readonly type: 'timer'; readonly timer: IncomingTimer };
 
 export interface IncomingMessage {
   readonly chat: {
@@ -33,6 +37,21 @@ export interface IncomingMessage {
     readonly text: string;
   };
   readonly attachments: readonly IncomingAttachment[];
+  /** In seconds, for a message that disappears. */
+  readonly expiresIn?: number | undefined;
+}
+
+/** Somebody deleted their own message for everyone. */
+export interface IncomingDeletion {
+  readonly chatAddress: string;
+  readonly author: Person | undefined;
+  readonly sentAt: number;
+}
+
+/** The timer for disappearing messages of a chat was changed, or switched off. */
+export interface IncomingTimer {
+  readonly chatAddress: string;
+  readonly expiresIn: number | undefined;
 }
 
 export interface IncomingAttachment {

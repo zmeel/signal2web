@@ -3,22 +3,29 @@
   import { formatDay } from '#lib/client/dates.ts';
   import type { Conversation } from '#lib/client/messages/conversation.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
-  import { toggleReaction } from '#lib/client/messages/outgoing.ts';
+  import { previewText, toggleReaction } from '#lib/client/messages/outgoing.ts';
+  import type { Selection } from '#lib/client/messages/selection.svelte.ts';
   import { onKey } from '#lib/client/on-key.ts';
   import type { Task } from '#lib/client/task.svelte.ts';
   import MessageBubble from './MessageBubble.svelte';
 
   interface Props {
-    chat: Chat;
+    /** Absent in the archive, where messages of all chats are together. */
+    chat?: Chat;
+    /** Shown with every message, for the archive. */
+    chatTitle?: (message: Message) => string;
     conversation: Conversation;
+    selection: Selection;
     /** For problems that happen here, shown by the parent. */
     task: Task;
-    onreply: (message: Message) => void;
+    onreply?: (message: Message) => void;
+    ondelete: (message: Message) => void;
     /** Called when the keyboard user moves past the last message. */
-    onleave: () => void;
+    onleave?: () => void;
   }
 
-  let { chat, conversation, task, onreply, onleave }: Props = $props();
+  let { chat, chatTitle, conversation, selection, task, onreply, ondelete, onleave }: Props =
+    $props();
 
   let scroller: HTMLElement;
   let chosenId = $state<string>();
@@ -35,9 +42,14 @@
     return !previous || formatDay(previous.sentAt) !== formatDay(message?.sentAt ?? 0);
   }
 
+  function isDeleted(messageId: string | undefined): boolean {
+    return messageId !== undefined && conversation.find(messageId)?.isDeleted === true;
+  }
+
   function showsAuthor(index: number): boolean {
     const [previous, message] = [messages[index - 1], messages[index]];
-    if (chat.kind !== 'group' || !message?.author) return false;
+    if (!message?.author) return false;
+    if (chat?.kind !== 'group') return !chat;
     return startsDay(index) || previous?.author?.address !== message.author.address;
   }
 
@@ -72,8 +84,12 @@
     return () => observer.disconnect();
   }
 
-  function react(message: Message, emoji: string) {
-    return task.run(() => toggleReaction(chat, message, emoji));
+  function canAnswer(message: Message): boolean {
+    return chat !== undefined && !message.isDeleted && !selection.isActive;
+  }
+
+  async function react(message: Message, emoji: string) {
+    if (chat) await task.run(() => toggleReaction(chat, message, emoji));
   }
 
   function closePicker(message: Message, isPicking: boolean) {
@@ -84,7 +100,7 @@
   function move(index: number) {
     const message = messages[Math.max(0, index)];
     if (message) void goTo(message.messageId);
-    else onleave();
+    else onleave?.();
   }
 
   function act(key: string, index: number): boolean {
@@ -95,9 +111,13 @@
       ArrowDown: () => move(index + 1),
       Home: () => move(0),
       End: () => move(messages.length - 1),
-      Escape: onleave,
-      r: () => onreply(message),
-      e: () => (pickingId = message.messageId)
+      Escape: () => (selection.isActive ? selection.stop() : onleave?.()),
+      x: () => selection.toggle(message.messageId),
+      Delete: () => ondelete(message),
+      ...(canAnswer(message) && {
+        r: () => onreply?.(message),
+        e: () => (pickingId = message.messageId)
+      })
     };
     actions[key]?.();
     return key in actions;
@@ -137,8 +157,9 @@
       {#each messages as message, index (message.messageId)}
         {#if startsDay(index)}<p class="day">{formatDay(message.sentAt)}</p>{/if}
         <article
+          class={{ selecting: selection.isActive }}
           data-id={message.messageId}
-          aria-label="{message.author?.name ?? 'You'}: {message.text}"
+          aria-label="{message.author?.name ?? 'You'}: {previewText(message)}"
           onfocusin={() => (chosenId = message.messageId)}
           {@attach (article) => {
             article.tabIndex = message.messageId === currentId ? 0 : -1;
@@ -146,15 +167,31 @@
         >
           <MessageBubble
             {message}
+            chatTitle={chatTitle?.(message)}
+            isQuoteDeleted={isDeleted(message.quote?.messageId)}
+            canAnswer={canAnswer(message)}
+            isSelecting={selection.isActive}
             showsAuthor={showsAuthor(index)}
             isCurrent={message.messageId === currentId}
             isPicking={message.messageId === pickingId}
             isHighlighted={message.messageId === highlightedId}
-            onreply={() => onreply(message)}
+            onreply={() => onreply?.(message)}
+            onselect={() => selection.toggle(message.messageId)}
             onpick={(isPicking) => closePicker(message, isPicking)}
             onreact={(emoji) => react(message, emoji)}
             onopenquote={(id) => task.run(() => openQuoted(id))}
           />
+          {#if selection.isActive}
+            <!-- Covers the whole message, so links and buttons in it do not get in the way. -->
+            <label class={{ chosen: selection.has(message.messageId) }}>
+              <input
+                type="checkbox"
+                aria-label="Select {message.author?.name ?? 'You'}: {previewText(message)}"
+                checked={selection.has(message.messageId)}
+                onchange={() => selection.toggle(message.messageId)}
+              />
+            </label>
+          {/if}
         </article>
       {/each}
     </div>
@@ -184,8 +221,30 @@
   }
 
   article {
+    position: relative;
     min-width: 0;
     border-radius: 0.9rem;
+  }
+
+  /* Room for the checkbox. */
+  .selecting {
+    padding-inline-end: 2.25rem;
+  }
+
+  label {
+    display: flex;
+    position: absolute;
+    inset: -0.25rem -0.5rem;
+    align-items: center;
+    justify-content: end;
+    padding: 0.6rem;
+    border-radius: 0.9rem;
+    cursor: pointer;
+  }
+
+  label:hover,
+  label.chosen {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
   }
 
   .day {

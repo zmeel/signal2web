@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
+  import { count } from '#lib/client/count.ts';
   import { formatRecent } from '#lib/client/dates.ts';
   import { fold } from '#lib/client/messages/message-index.ts';
   import type { MessageSearch } from '#lib/client/messages/message-search.svelte.ts';
@@ -23,11 +24,14 @@
   const messages = $derived(search.find(query));
   const status = $derived(
     search.isComplete
-      ? `${messages.length} ${messages.length === 1 ? 'message' : 'messages'} found`
+      ? `${count(messages.length, 'message')} found`
       : `Searching… ${search.checked} messages checked`
   );
 
-  onMount(() => void task.run(() => search.load()));
+  // Again after an interruption, when the search has to start over.
+  $effect(() => {
+    if (!search.isComplete) untrack(() => void task.run(() => search.load()));
+  });
 
   function titleOf({ chatId }: Message): string {
     return chats.find((chat) => chat.chatId === chatId)?.title ?? '';
@@ -56,7 +60,9 @@
       <button onclick={() => onselect(message.chatId, message)}>
         <span class="line">
           <strong><bdi>{titleOf(message)}</bdi></strong>
-          <span class="muted">{formatRecent(message.sentAt)}</span>
+          <span class="muted">
+            {message.isArchived ? 'Archived · ' : ''}{formatRecent(message.sentAt)}
+          </span>
         </span>
         <span class="excerpt" dir="auto">{excerpt(message)}</span>
       </button>

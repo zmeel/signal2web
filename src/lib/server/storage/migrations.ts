@@ -153,5 +153,18 @@ export const migrations: readonly string[] = [
     created_at INTEGER NOT NULL
   ) STRICT;
   CREATE INDEX uploads_by_user ON uploads (user_id);
+  `,
+  `
+  ALTER TABLE chats ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+  -- The current timer for disappearing messages, in seconds.
+  ALTER TABLE chats ADD COLUMN expires_in INTEGER;
+
+  ALTER TABLE messages ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE messages ADD COLUMN expires_in INTEGER;
+  -- Empty until the timer starts, which is when the message is sent or read.
+  ALTER TABLE messages ADD COLUMN expires_at INTEGER;
+  CREATE INDEX messages_by_expiry ON messages (expires_at) WHERE expires_at IS NOT NULL;
+  CREATE INDEX archived_messages ON messages (user_id, sent_at DESC, id DESC)
+    WHERE is_archived = 1;
   `
 ];

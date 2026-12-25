@@ -2,16 +2,19 @@
   import { formatRecent } from '#lib/client/dates.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
   import { previewText } from '#lib/client/messages/outgoing.ts';
+  import type { Selection } from '#lib/client/messages/selection.svelte.ts';
   import { onKey } from '#lib/client/on-key.ts';
   import Avatar from './Avatar.svelte';
 
   interface Props {
     chats: readonly Chat[];
     selectedId: string | undefined;
+    /** Leave out where chats cannot be selected. */
+    selection?: Selection;
     onselect: (chatId: string) => void;
   }
 
-  let { chats, selectedId, onselect }: Props = $props();
+  let { chats, selectedId, selection, onselect }: Props = $props();
 
   function preview(chat: Chat, message: Message): string {
     const text = previewText(message);
@@ -19,11 +22,24 @@
     return chat.kind === 'group' ? `${message.author.name}: ${text}` : text;
   }
 
+  function open(chatId: string) {
+    if (selection?.isActive) selection.toggle(chatId);
+    else onselect(chatId);
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const { chat } = (event.target as HTMLElement).dataset;
+    if (event.key === 'x' && chat) selection?.toggle(chat);
+    else if (event.key === 'Escape') selection?.stop();
+    else moveFocus(event);
+  }
+
   /** The arrow keys move between chats; Tab reaches them too. */
   function moveFocus(event: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     const list = event.currentTarget as HTMLElement;
-    if (!step || event.altKey) return;
+    if (!step) return;
     event.preventDefault();
     const buttons = [...list.querySelectorAll('button')];
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -31,14 +47,18 @@
   }
 </script>
 
-<ul aria-label="Chats" {@attach onKey(moveFocus)}>
+<ul aria-label="Chats" {@attach onKey(handleKey)}>
   {#each chats as chat (chat.chatId)}
     <li>
       <button
         data-chat={chat.chatId}
         aria-current={chat.chatId === selectedId ? 'true' : undefined}
-        onclick={() => onselect(chat.chatId)}
+        aria-pressed={selection?.isActive ? selection.has(chat.chatId) : undefined}
+        onclick={() => open(chat.chatId)}
       >
+        {#if selection?.isActive}
+          <span class={{ box: true, checked: selection.has(chat.chatId) }}></span>
+        {/if}
         <Avatar name={chat.title} address={chat.address} />
         <span class="lines">
           <span class="line">
@@ -88,6 +108,20 @@
 
   button[aria-current] {
     background: var(--own);
+  }
+
+  .box {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 2px solid var(--control-border);
+    border-radius: 0.3rem;
+  }
+
+  .box.checked {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--raised);
   }
 
   .lines {

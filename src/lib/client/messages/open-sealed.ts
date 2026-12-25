@@ -12,11 +12,15 @@ import { neutralise } from './safe-text.ts';
 export interface Chat extends ChatDetails {
   readonly lastMessageAt: number;
   readonly unread: number;
+  readonly isArchived: boolean;
+  readonly expiresIn: number | null;
   readonly latest: Message | undefined;
 }
 
 export interface Message extends MessageContent {
   readonly sentAt: number;
+  readonly isArchived: boolean;
+  readonly expiresIn: number | null;
   readonly reactions: readonly ReactionContent[];
 }
 
@@ -36,9 +40,9 @@ function requireSame(expected: string, actual: string): void {
 export async function openChat(chat: SealedChat, keyPair: KeyPair): Promise<Chat> {
   const details = await open<ChatDetails>(chat.sealed, keyPair);
   requireSame(chat.id, details.chatId);
-  const { lastMessageAt, unread } = chat;
+  const { lastMessageAt, unread, isArchived, expiresIn } = chat;
   const latest = chat.latest ? await openMessage(chat.latest, keyPair) : undefined;
-  return { ...details, lastMessageAt, unread, latest };
+  return { ...details, lastMessageAt, unread, isArchived, expiresIn, latest };
 }
 
 export async function openMessage(message: SealedMessage, keyPair: KeyPair): Promise<Message> {
@@ -49,5 +53,6 @@ export async function openMessage(message: SealedMessage, keyPair: KeyPair): Pro
     message.reactions.map((sealed) => open<ReactionContent>(sealed, keyPair))
   );
   for (const { messageId } of reactions) requireSame(message.id, messageId);
-  return { ...content, sentAt: message.sentAt, reactions };
+  const { sentAt, isArchived, expiresIn } = message;
+  return { ...content, sentAt, isArchived, expiresIn, reactions };
 }

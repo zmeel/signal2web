@@ -51,7 +51,9 @@ test('the database refuses a message in the chat of another user', async () => {
     chatId,
     fingerprint: randomBytes(32),
     sentAt: 1,
-    sealed: randomBytes(100)
+    sealed: randomBytes(100),
+    expiresIn: null,
+    expiresAt: null
   };
   expect(() => insertMessage(database, message)).toThrow(/FOREIGN KEY/);
 });

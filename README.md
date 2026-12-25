@@ -17,7 +17,7 @@ Under construction. Accounts, encrypted storage and the chat interface work, but
 | 1     | Passkeys, invites, recovery, sessions                | Done    |
 | 2     | Encrypted storage and user isolation, on fake data   | Done    |
 | 3     | Chat interface, on fake data                         | Done    |
-| 4     | Archive, deletion, disappearing messages             | Planned |
+| 4     | Archive, deletion, disappearing messages             | Done    |
 | 5     | Linking real Signal accounts                         | Planned |
 | 6     | Notifications, final hardening, full operating guide | Planned |
 
@@ -32,6 +32,9 @@ new messages. Use an installation only if you trust the person who runs it.
 - Chats and groups, with replies, reactions, links and attachments
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
+- Archive, restore or delete messages and whole chats, one or many at once
+- Delete your own recent messages for everyone
+- Disappearing messages disappear here too, including from the archive
 - Light and dark colours, on computers and phones
 - Works entirely with the keyboard; press `Ctrl+/` for an overview
 

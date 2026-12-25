@@ -1,3 +1,4 @@
+import { archivedMessages, messagesOf } from './conversation.svelte.ts';
 import type { Mailbox, MailboxListener } from './mailbox.svelte.ts';
 import { MessageIndex } from './message-index.ts';
 import type { Message } from './open-sealed.ts';
@@ -45,18 +46,26 @@ export class MessageSearch implements MailboxListener {
     return this.#version > 0 ? this.#index.find(query) : [];
   }
 
+  /** Everything that has to be loaded to show the message in its own place. */
   backTo(message: Message): Message[] {
-    return this.#index.backTo(message);
+    const { includes } = message.isArchived ? archivedMessages : messagesOf(message.chatId);
+    return this.#index.backTo(message, includes);
   }
 
   onMessage = (message: Message): void => {
     if (this.#loading) this.#remember([message]);
   };
 
-  /** Starts over with the next search, because messages may have been missed. */
+  onRemoval = (isRemoved: (message: Message) => boolean): void => {
+    this.#index.forget(isRemoved);
+    this.#remember([]);
+  };
+
+  /** Starts over with the next search, because changes may have been missed. */
   onReconnect = async (): Promise<void> => {
     if (!this.isComplete) return;
     this.#loading = undefined;
+    this.#index.clear();
     this.isComplete = false;
   };
 

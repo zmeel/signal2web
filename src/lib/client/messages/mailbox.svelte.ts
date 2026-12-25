@@ -11,10 +11,12 @@ export interface OpenedPage {
 }
 
 export interface MailboxListener {
-  /** A message is new, or its reactions changed. */
-  readonly onMessage: (message: Message) => void;
+  /** A message is new, or something about it changed. */
+  readonly onMessage?: (message: Message) => void;
+  /** Messages were deleted. The function tells whether a given one is among them. */
+  readonly onRemoval?: (isRemoved: (message: Message) => boolean) => void;
   /** Updates may have been missed. */
-  readonly onReconnect: () => Promise<void>;
+  readonly onReconnect?: () => Promise<void>;
 }
 
 /** The opened chats of the current user. Exists only while the page is unlocked. */
@@ -23,6 +25,8 @@ export class Mailbox {
   chats = $state.raw<readonly Chat[]>([]);
   isLoaded = $state(false);
   isConnected = $state(true);
+  readonly active = $derived(this.chats.filter(({ isArchived }) => !isArchived));
+  readonly archived = $derived(this.chats.filter(({ isArchived }) => isArchived));
   readonly unread = $derived(this.chats.reduce((total, chat) => total + chat.unread, 0));
   /** Unfinished messages by chat. They stay in memory, because they are private too. */
   readonly drafts: Record<string, string> = {};
@@ -46,10 +50,14 @@ export class Mailbox {
   }
 
   async loadPage(path: string, before: string | null): Promise<OpenedPage> {
-    const query = before ? `?before=${before}` : '';
+    const query = before ? `${path.includes('?') ? '&' : '?'}before=${before}` : '';
     const { messages, older } = await callApi<MessagePage>('GET', `${path}${query}`);
     const opened = await Promise.all(messages.map((one) => openMessage(one, this.#keyPair)));
     return { messages: opened, older };
+  }
+
+  find(chatId: string | undefined): Chat | undefined {
+    return this.chats.find((chat) => chat.chatId === chatId);
   }
 
   /** Returns a function that stops listening. */
@@ -88,7 +96,7 @@ export class Mailbox {
   async #catchUp(): Promise<void> {
     try {
       await this.loadChats();
-      await Promise.all(this.#listeners.map((listener) => listener.onReconnect()));
+      await Promise.all(this.#listeners.map((listener) => listener.onReconnect?.()));
       this.isConnected = this.#events?.readyState === EventSource.OPEN;
     } catch (error) {
       this.isConnected = false;
@@ -101,12 +109,26 @@ export class Mailbox {
     this.#queue = this.#queue.then(() => this.#receive(update)).catch(() => undefined);
   }
 
-  async #receive(update: LiveUpdate): Promise<void> {
-    const chat = await openChat(update.chat, this.#keyPair);
-    const others = this.chats.filter(({ chatId }) => chatId !== chat.chatId);
-    this.chats = [chat, ...others].toSorted((a, b) => b.lastMessageAt - a.lastMessageAt);
-    if (!update.message) return;
-    const message = await openMessage(update.message, this.#keyPair);
-    for (const { onMessage } of this.#listeners) onMessage(message);
+  async #receive({ chats, messages, ...removed }: LiveUpdate): Promise<void> {
+    const changed = await Promise.all(chats.map((chat) => openChat(chat, this.#keyPair)));
+    const opened = await Promise.all(messages.map((one) => openMessage(one, this.#keyPair)));
+    const isOutdated = ({ chatId }: Chat) =>
+      removed.removedChats.includes(chatId) || changed.some((chat) => chat.chatId === chatId);
+    const others = this.chats.filter((chat) => !isOutdated(chat));
+    this.chats = [...changed, ...others].toSorted((a, b) => b.lastMessageAt - a.lastMessageAt);
+    this.#announceRemoval(removed);
+    for (const message of opened) {
+      for (const { onMessage } of this.#listeners) onMessage?.(message);
+    }
+  }
+
+  #announceRemoval({
+    removedChats,
+    removedMessages
+  }: Pick<LiveUpdate, 'removedChats' | 'removedMessages'>): void {
+    if (removedChats.length + removedMessages.length === 0) return;
+    const isRemoved = ({ chatId, messageId }: Message) =>
+      removedChats.includes(chatId) || removedMessages.includes(messageId);
+    for (const { onRemoval } of this.#listeners) onRemoval?.(isRemoved);
   }
 }

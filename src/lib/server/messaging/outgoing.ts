@@ -1,7 +1,8 @@
+import type { SealedChat } from '../../shared/messages.ts';
 import type { AppContext } from '../app-context.ts';
 import { describeError, log } from '../logger.ts';
 import { RequestError } from '../request-error.ts';
-import { findChatIdByAddress } from './chats.ts';
+import { findChatIdByAddress, requireChat } from './chats.ts';
 import { chatFingerprint } from './fingerprints.ts';
 import { findSignalAccount } from './signal-accounts.ts';
 
@@ -14,10 +15,11 @@ export function requireOwnChat(
   userId: string,
   chatId: string,
   address: string
-): void {
+): SealedChat {
   const fingerprint = chatFingerprint(context, userId, address);
   const found = findChatIdByAddress(context.database, userId, fingerprint);
   if (found !== chatId) throw new RequestError('not_found');
+  return requireChat(context.database, userId, chatId);
 }
 
 /** Uses the Signal account of the user, and hides technical failures from the browser. */

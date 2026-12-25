@@ -3,6 +3,7 @@ import { dev } from '$app/env';
 import { createAppContext, type AppContext } from '#lib/server/app-context.ts';
 import { guardRequest } from '#lib/server/http/request-guard.ts';
 import { applySecurityHeaders } from '#lib/server/http/security-headers.ts';
+import { scheduleExpiry } from '#lib/server/messaging/disappearing.ts';
 import { SignalConnections } from '#lib/server/messaging/signal-connections.ts';
 import { describeError, log } from '#lib/server/logger.ts';
 import { refuseRoot } from '#lib/server/security/process-user.ts';
@@ -17,6 +18,7 @@ export const init: ServerInit = () => {
   if (!dev) refuseRoot(process.getuid?.());
   context = createAppContext(process.env);
   scheduleHousekeeping(context.database, context.attachmentFiles);
+  scheduleExpiry(context);
   connections = new SignalConnections(context);
   connections.start();
   log('started');

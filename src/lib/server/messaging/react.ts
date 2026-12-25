@@ -8,7 +8,7 @@ import { findMessage, findMessageId } from './messages.ts';
 import { requireOwnChat, throughSignal } from './outgoing.ts';
 import { deleteReaction, saveReaction } from './reactions.ts';
 import { RequestError } from '../request-error.ts';
-import { publishChange } from './store-message.ts';
+import { publish } from './publish.ts';
 
 /** Reactions to messages that are not stored here are ignored, as in Signal itself. */
 export function receiveReaction(
@@ -38,7 +38,7 @@ function storeReaction(
     const sealed = sealForUser(publicKey, content);
     saveReaction(database, { messageId, userId, fingerprint, sealed });
   }
-  publishChange(context, userId, message.chatId, messageId);
+  publish(context, userId, { chats: [message.chatId], messages: [messageId] });
 }
 
 export async function sendReaction(

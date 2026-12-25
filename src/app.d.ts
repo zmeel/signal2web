@@ -14,6 +14,7 @@ declare global {
     interface PageState {
       /** The opened chat. Not in the address, where a proxy could log it. */
       chatId?: string;
+      showsArchivedMessages?: boolean;
     }
 
     interface Error {

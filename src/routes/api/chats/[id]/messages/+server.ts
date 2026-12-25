@@ -13,7 +13,7 @@ export const GET: RequestHandler = endpointWithoutInput((event) => {
   const { database } = event.locals.context;
   const { id: chatId } = requireChat(database, user.id, event.params.id);
   const before = requestedPosition(event);
-  return listMessages(database, user.id, { chatId, before, size: pageSize });
+  return listMessages(database, user.id, { chatId, isArchived: false, before, size: pageSize });
 });
 
 export const POST: RequestHandler = endpoint(outgoingMessage, (event, message) => {

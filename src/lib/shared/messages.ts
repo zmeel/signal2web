@@ -23,6 +23,8 @@ export interface MessageContent {
   readonly text: string;
   readonly quote?: Quote;
   readonly attachments: readonly AttachmentContent[];
+  /** Deleted for everyone by its author; nothing of the content is left. */
+  readonly isDeleted?: true;
 }
 
 /** The message that this one replies to. */
@@ -62,6 +64,9 @@ export interface SealedChat {
   readonly id: string;
   readonly lastMessageAt: number;
   readonly unread: number;
+  readonly isArchived: boolean;
+  /** How long new messages exist, in seconds, if they disappear. */
+  readonly expiresIn: number | null;
   readonly sealed: string;
   readonly latest: SealedMessage | null;
 }
@@ -71,6 +76,9 @@ export interface SealedMessage {
   readonly chatId: string;
   readonly sentAt: number;
   readonly sealed: string;
+  readonly isArchived: boolean;
+  /** For a disappearing message: how long it exists after reading or sending, in seconds. */
+  readonly expiresIn: number | null;
   /** Each one is a sealed ReactionContent. */
   readonly reactions: readonly string[];
 }
@@ -81,10 +89,12 @@ export interface MessagePage {
   readonly older: string | null;
 }
 
-/** Sent to open pages when a chat changes, with the message that is new or changed. */
+/** Sent to open pages: whatever is new or changed, and the IDs of what is gone. */
 export interface LiveUpdate {
-  readonly chat: SealedChat;
-  readonly message?: SealedMessage;
+  readonly chats: readonly SealedChat[];
+  readonly messages: readonly SealedMessage[];
+  readonly removedChats: readonly string[];
+  readonly removedMessages: readonly string[];
 }
 
 /**
@@ -118,5 +128,9 @@ export interface OutgoingReaction {
   readonly isRemoved: boolean;
 }
 
+/** Signal's limit for deleting a message for everyone. */
+export const remoteDeletionPeriod = 24 * 60 * 60 * 1000;
+/** How many chats or messages one request can archive or delete. */
+export const maximumBulkSize = 500;
 export const maximumTextLength = 10_000;
 export const maximumAttachments = 10;

@@ -2,8 +2,10 @@ import type { AppContext } from '../app-context.ts';
 import { describeError, log } from '../logger.ts';
 import { inTransaction } from '../storage/database.ts';
 import type { IncomingEvent } from '../signal/gateway.ts';
+import { receiveTimer } from './disappearing.ts';
 import { receiveReaction } from './react.ts';
 import { receiveMessage } from './receive-message.ts';
+import { receiveDeletion } from './remote-deletion.ts';
 import {
   deleteSignalAccount,
   insertSignalAccount,
@@ -15,6 +17,23 @@ interface Connection {
   readonly stop: () => void;
   /** Work in progress. Each message waits for the one before, which keeps them in order. */
   queue: Promise<void>;
+}
+
+async function handleEvent(
+  context: AppContext,
+  userId: string,
+  event: IncomingEvent
+): Promise<void> {
+  switch (event.type) {
+    case 'message':
+      return receiveMessage(context, userId, event.message);
+    case 'reaction':
+      return receiveReaction(context, userId, event.reaction);
+    case 'deletion':
+      return receiveDeletion(context, userId, event.deletion);
+    case 'timer':
+      return receiveTimer(context, userId, event.timer);
+  }
 }
 
 /** Keeps one receiving connection open for every linked Signal account. */
@@ -63,8 +82,7 @@ export class SignalConnections {
   /** One bad message must not stop the ones behind it. */
   async #receive(userId: string, event: IncomingEvent): Promise<void> {
     try {
-      if (event.type === 'message') await receiveMessage(this.#context, userId, event.message);
-      else receiveReaction(this.#context, userId, event.reaction);
+      await handleEvent(this.#context, userId, event);
     } catch (error) {
       log('message_failed', describeError(error));
     }

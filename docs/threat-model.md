@@ -151,6 +151,15 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - **The server cannot read whom a chat is with.** When sending, the browser supplies the
   address, and the server compares its fingerprint with the chat. A mistake can
   therefore not send a message to somebody else.
+- **Deleting is final here, but not in backups.** Deleted content is overwritten in the
+  database, its journal is emptied, and attachments are removed. Copies remain in
+  backups and file system snapshots until those are deleted, which also goes for
+  disappearing messages.
+- **Quotes keep a copy.** A reply contains the text it quotes. When the original is
+  deleted for everyone, the app hides that text while the original's note is on the
+  screen, but the server cannot open the reply to remove it.
+- **The server knows when messages disappear.** It stores the timer of each message in
+  the open, because it has to delete them while nobody is signed in.
 - **Sending needs the server's help.** The server sees a message and its files in
   memory while it passes them to Signal. On disk they are encrypted at all times.
 

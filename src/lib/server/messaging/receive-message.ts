@@ -10,10 +10,11 @@ import {
   receiveAttachments,
   type ReceivedAttachment
 } from './attachment-intake.ts';
-import { findChatIdByAddress, saveChat } from './chats.ts';
+import { findChatIdByAddress, saveChat, setTimer } from './chats.ts';
 import { chatFingerprint, messageFingerprint } from './fingerprints.ts';
 import { findMessageId } from './messages.ts';
-import { publishChange, storeMessage } from './store-message.ts';
+import { publish } from './publish.ts';
+import { storeMessage } from './store-message.ts';
 
 /** Who receives a message, and with which key it has to be sealed. */
 interface Recipient {
@@ -56,7 +57,7 @@ async function storeIncoming(
     const { chatId, messageId } = inTransaction(context.database, () =>
       saveChatAndMessage(context, recipient, incoming, attachments)
     );
-    publishChange(context, userId, chatId, messageId);
+    publish(context, userId, { chats: [chatId], messages: [messageId] });
   } catch (error) {
     await discardAttachments(context, attachments);
     throw error;
@@ -70,6 +71,7 @@ function saveChatAndMessage(
   attachments: ReceivedAttachment[]
 ): { chatId: string; messageId: string } {
   const chatId = saveChatOf(context, { userId, publicKey }, incoming.chat);
+  setTimer(context.database, userId, chatId, incoming.expiresIn);
   const messageId = storeMessage(context.database, {
     userId,
     chatId,
@@ -77,7 +79,8 @@ function saveChatAndMessage(
     fingerprint: fingerprintOf(context, userId, incoming),
     sentAt: incoming.sentAt,
     content: describeContent(context, userId, incoming, attachments),
-    files: attachments.flatMap(({ record }) => record ?? [])
+    files: attachments.flatMap(({ record }) => record ?? []),
+    expiresIn: incoming.expiresIn || null
   });
   return { chatId, messageId };
 }

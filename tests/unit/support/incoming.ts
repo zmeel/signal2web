@@ -29,6 +29,7 @@ export function gatewayWithFiles(files: Record<string, Uint8Array>) {
     },
     send: async () => Date.now(),
     react: async () => {},
+    deleteForEveryone: async () => {},
     async deleteAttachment(id) {
       deleted.push(id);
     }

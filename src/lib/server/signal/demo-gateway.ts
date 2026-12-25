@@ -39,17 +39,25 @@ export class DemoGateway implements SignalGateway {
   }
 
   deliver(number: string, demo: DemoMessage, now = Date.now()): void {
-    const { chat, author, age, text, quotes, file, reactions = [] } = demo;
+    const { chat, author, age, text, quotes, file, expiresIn } = demo;
     const sentAt = now - age;
     const attachments = file ? [this.#storeFile(file)] : [];
     const quote = quotes && { quote: toQuote(quotes, now) };
-    const message = { chat, author, sentAt, text, attachments, ...quote };
+    const message = { chat, author, sentAt, text, attachments, expiresIn, ...quote };
     this.#emit(number, { type: 'message', message });
+    this.#deliverAftermath(number, demo, sentAt);
+  }
+
+  #deliverAftermath(number: string, demo: DemoMessage, sentAt: number): void {
+    const { chat, author, reactions = [], isDeleted } = demo;
+    const chatAddress = chat.address;
     const target = { author: author?.address, sentAt };
     for (const reaction of reactions) {
-      const details = { ...reaction, chatAddress: chat.address, target, isRemoved: false };
+      const details = { ...reaction, chatAddress, target, isRemoved: false };
       this.#emit(number, { type: 'reaction', reaction: details });
     }
+    const deletion = { chatAddress, author, sentAt };
+    if (isDeleted) this.#emit(number, { type: 'deletion', deletion });
   }
 
   async send(number: string, message: MessageToSend): Promise<number> {
@@ -63,6 +71,8 @@ export class DemoGateway implements SignalGateway {
   }
 
   async react(): Promise<void> {}
+
+  async deleteForEveryone(): Promise<void> {}
 
   async *readAttachment(id: string): AsyncGenerator<Uint8Array> {
     const file = this.#files.get(id);
@@ -79,14 +89,14 @@ export class DemoGateway implements SignalGateway {
   }
 
   #scheduleAnswer(number: string, { chatAddress, text }: MessageToSend, sentAt: number): void {
-    const { chat, author } = findDemoPartner(chatAddress);
+    const { chat, author, expiresIn } = findDemoPartner(chatAddress);
     const target = { author: undefined, sentAt };
     const reaction = { chatAddress, author, target, emoji: '👍', isRemoved: false };
     const react = () => this.#emit(number, { type: 'reaction', reaction });
     const answer = () => {
       const quote = { ...target, text };
       const reply = { chat, author, text: 'Thanks! This is an automatic demo reply.', quote };
-      const message = { ...reply, sentAt: Date.now(), attachments: [] };
+      const message = { ...reply, sentAt: Date.now(), attachments: [], expiresIn };
       this.#emit(number, { type: 'message', message });
     };
     // unref: a pending answer must not keep the process alive.

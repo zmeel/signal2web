@@ -1,15 +1,20 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { callApi } from '#lib/client/api.ts';
-  import { Conversation } from '#lib/client/messages/conversation.svelte.ts';
+  import { formatDuration } from '#lib/client/dates.ts';
+  import { Conversation, messagesOf } from '#lib/client/messages/conversation.svelte.ts';
   import type { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
+  import { Selection } from '#lib/client/messages/selection.svelte.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
-  import Avatar from './Avatar.svelte';
+  import ChatActions from './ChatActions.svelte';
   import Composer from './Composer.svelte';
   import IconButton from './IconButton.svelte';
+  import MessageActions from './MessageActions.svelte';
   import MessageFeed from './MessageFeed.svelte';
+  import Pane from './Pane.svelte';
+  import SelectionBar from './SelectionBar.svelte';
 
   interface Props {
     mailbox: Mailbox;
@@ -23,35 +28,60 @@
 
   // Another chat gets a new component, so these never have to change.
   const { conversation, start } = (() => ({
-    conversation: new Conversation(mailbox, chat.chatId),
+    conversation: new Conversation(mailbox, messagesOf(chat.chatId)),
     start: startFrom
   }))();
   const task = new Task();
+  const selection = new Selection();
   let feed: MessageFeed;
   let composer: Composer;
+  let messageActions = $state<MessageActions>();
   let replyTo = $state.raw<Message>();
   let visibility = $state<DocumentVisibilityState>('visible');
   let announcement = $state('');
+  let announcedUntil = (() => chat.lastMessageAt)();
+  const details = $derived([
+    ...(chat.kind === 'group' ? ['Group'] : []),
+    ...(chat.isArchived ? ['Archived'] : []),
+    ...(chat.expiresIn ? [`Messages disappear after ${formatDuration(chat.expiresIn)}`] : [])
+  ]);
 
   onMount(() => {
     void task.run(open);
-    const announce = ({ chatId, author, text }: Message) => {
-      if (chatId === chat.chatId && author) announcement = `${author.name}: ${text}`;
-    };
-    const stops = [
-      mailbox.addListener(conversation),
-      mailbox.addListener({ onMessage: announce, onReconnect: async () => {} })
-    ];
+    const stops = [mailbox.addListener(conversation), mailbox.addListener({ onMessage: announce })];
     return () => stops.forEach((stop) => stop());
   });
+
+  /** Only for new messages, not for changes to earlier ones. */
+  function announce({ chatId, author, text, sentAt }: Message) {
+    if (chatId !== chat.chatId || !author || sentAt <= announcedUntil) return;
+    announcedUntil = sentAt;
+    announcement = `${author.name}: ${text}`;
+  }
 
   async function open() {
     await conversation.startFrom(start);
     await tick();
     const target = start.at(-1);
     if (target) return feed.goTo(target.messageId, { highlights: true });
+    focusComposer();
+  }
+
+  function focusComposer() {
     // On a phone this would open the on-screen keyboard over the messages.
     if (matchMedia('(hover: hover)').matches) composer.focus();
+  }
+
+  async function finishSelecting() {
+    selection.stop();
+    await tick();
+    focusComposer();
+  }
+
+  async function askDeletion(message: Message) {
+    if (!selection.has(message.messageId)) selection.choose([message.messageId]);
+    await tick();
+    messageActions?.askDeletion();
   }
 
   const unreadUntil = $derived(chat.unread > 0 ? chat.lastMessageAt : 0);
@@ -82,75 +112,69 @@
 
 <svelte:document bind:visibilityState={visibility} />
 
-<section aria-labelledby="chat-title" ondragover={(event) => event.preventDefault()} ondrop={drop}>
-  <header>
-    <span class="back"><IconButton icon="back" label="Back to chats" onclick={onback} /></span>
-    <Avatar name={chat.title} address={chat.address} />
-    <div>
-      <!-- On a phone, this is the only part of the page that is visible. -->
-      <h1 id="chat-title"><bdi>{chat.title}</bdi></h1>
-      {#if chat.kind === 'group'}<p class="muted">Group</p>{/if}
-    </div>
-  </header>
+<Pane
+  title={chat.title}
+  subtitle={details.join(' · ')}
+  {chat}
+  {onback}
+  ondragover={(event) => event.preventDefault()}
+  ondrop={drop}
+>
+  {#snippet actions()}
+    <IconButton
+      icon="select"
+      label="Select messages"
+      aria-pressed={selection.isActive}
+      onclick={() => (selection.isActive ? selection.stop() : selection.choose([]))}
+    />
+    <span class="wide"><ChatActions chats={[chat]} isCompact ondone={onback} /></span>
+  {/snippet}
   <FailureMessage message={task.failure} />
   <MessageFeed
     bind:this={feed}
     {chat}
     {conversation}
+    {selection}
     {task}
     onreply={reply}
+    ondelete={askDeletion}
     onleave={() => composer.focus()}
   />
   <p class="visually-hidden" aria-live="polite">{announcement}</p>
-  <Composer
-    bind:this={composer}
-    {chat}
-    drafts={mailbox.drafts}
-    bind:replyTo
-    onsent={showSent}
-    onleave={() => feed.focusCurrent()}
-  />
-</section>
+  {#if selection.isActive}
+    <SelectionBar label="Selected messages" {selection} allIds={conversation.ids}>
+      <MessageActions
+        bind:this={messageActions}
+        {mailbox}
+        messages={conversation.messages.filter(({ messageId }) => selection.has(messageId))}
+        isArchived={false}
+        ondone={finishSelecting}
+      />
+    </SelectionBar>
+  {/if}
+  <!-- Only hidden, so an unfinished message with its files is kept. -->
+  <div hidden={selection.isActive}>
+    <Composer
+      bind:this={composer}
+      {chat}
+      drafts={mailbox.drafts}
+      bind:replyTo
+      onsent={showSent}
+      onleave={() => feed.focusCurrent()}
+    />
+  </div>
+</Pane>
 
 <style>
-  section {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  header {
+  .wide {
     display: flex;
     gap: 0.75rem;
-    align-items: center;
-    padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--raised);
   }
 
-  header div {
-    min-width: 0;
-  }
-
-  h1 {
-    overflow: hidden;
-    font-size: 1.125rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .back {
-    display: none;
-  }
-
+  /* On a phone, chats are archived and deleted from the list, where there is room. */
   @media (max-width: 48rem) {
-    .back {
-      display: block;
-    }
-
-    header {
-      padding-inline: 0.25rem;
+    .wide {
+      display: none;
     }
   }
 </style>
