@@ -25,6 +25,21 @@ interface PasskeyResult<Response> {
 export type NewPasskey = PasskeyResult<RegistrationResponseJSON>;
 export type UsedPasskey = PasskeyResult<AuthenticationResponseJSON>;
 
+/** Elsewhere is, for example, a phone or a security key. */
+export type PasskeyPlace = 'this-device' | 'elsewhere';
+
+/** Keeps browsers from asking for a security key when the user wants to use this device. */
+export function chooseDevice(
+  options: PublicKeyCredentialCreationOptionsJSON
+): PublicKeyCredentialCreationOptionsJSON {
+  const { authenticatorSelection } = options;
+  return {
+    ...options,
+    authenticatorSelection: { ...authenticatorSelection, authenticatorAttachment: 'platform' },
+    hints: ['client-device']
+  };
+}
+
 export async function createPasskey(
   options: PublicKeyCredentialCreationOptionsJSON
 ): Promise<NewPasskey> {
@@ -34,7 +49,7 @@ export async function createPasskey(
   const { prf } = created.clientExtensionResults;
   if (prf?.results) return { response, secret: await deriveSecret(prf.results.first) };
   // Many devices support PRF but only reveal the secret when the passkey is used.
-  const secret = prf?.enabled ? await readSecret(options.rp.id, created.id) : undefined;
+  const secret = prf?.enabled ? await readSecret(options.rp.id, created) : undefined;
   return { response, secret };
 }
 
@@ -49,9 +64,14 @@ export async function askForPasskey(
 }
 
 /** The response is not sent anywhere, so a locally made challenge is fine. */
-async function readSecret(rpId = '', id: string): Promise<Uint8Array | undefined> {
+async function readSecret(
+  rpId = '',
+  { id, response }: RegistrationResponseJSON
+): Promise<Uint8Array | undefined> {
   const challenge = 'bG9jYWwtdW5sb2NrLW9ubHk';
-  const allowCredentials = [{ id, type: 'public-key' as const }];
+  // Tells the browser where the passkey is, so it does not ask for another device.
+  const { transports } = response;
+  const allowCredentials = [{ id, type: 'public-key' as const, ...(transports && { transports }) }];
   const options = { challenge, rpId, allowCredentials, userVerification: 'required' as const };
   return (await askForPasskey(options)).secret;
 }

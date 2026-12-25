@@ -1,14 +1,23 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
+export interface AuthenticatorSettings {
+  /** Whether its passkeys can unlock messages. */
+  readonly hasPrf?: boolean;
+  readonly transport?: 'internal' | 'usb';
+}
+
 /** Gives the page a virtual passkey device that approves every request. */
-export async function addAuthenticator(page: Page, { hasPrf = true } = {}): Promise<void> {
+export async function addAuthenticator(
+  page: Page,
+  { hasPrf = true, transport = 'internal' }: AuthenticatorSettings = {}
+): Promise<void> {
   const session = await page.context().newCDPSession(page);
   await session.send('WebAuthn.enable');
   await session.send('WebAuthn.addVirtualAuthenticator', {
     options: {
       protocol: 'ctap2',
       ctap2Version: 'ctap2_1',
-      transport: 'internal',
+      transport,
       hasResidentKey: true,
       hasUserVerification: true,
       isUserVerified: true,

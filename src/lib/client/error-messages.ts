@@ -41,7 +41,8 @@ export function describeFailure(error: unknown): string {
   if (error instanceof WrongSecretError) return 'That is not correct. Check it and try again.';
   if (error instanceof Error) {
     if (cancelled.has(error.name)) return 'The passkey request was cancelled. Try again.';
-    if (error.name === 'InvalidStateError') return 'This device already has a passkey for you.';
+    if (error.name === 'InvalidStateError')
+      return 'There is already a passkey for you in that place.';
   }
   return 'Something went wrong. Try again.';
 }

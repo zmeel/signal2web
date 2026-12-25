@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { choosePassphrase, enrol, saveRecoveryCode } from './support/accounts.ts';
 import { addAuthenticator } from './support/authenticator.ts';
-import { createInviteOnServer } from './support/server.ts';
+import { createInviteOnServer, forgetRecentSignIns } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
 const passphrase = 'velvet cactus orbit 72 marmalade';
@@ -151,4 +151,31 @@ test('cannot remove the only passkey', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove: First passkey' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('This is your only passkey.')).toBeVisible();
+});
+
+test('adds a passkey on this device that unlocks, after confirming with the old one', async ({
+  page
+}) => {
+  await enrol(page, createInviteOnServer('admin'), { hasPrf: false, passphrase, transport: 'usb' });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  forgetRecentSignIns();
+  await page.getByLabel('Name for a new passkey').fill('My laptop');
+  await page.getByRole('button', { name: 'Add on this device' }).click();
+  await page.getByRole('button', { name: 'Confirm with an existing passkey' }).click();
+  await expect(page.getByText('Confirmed. Now choose')).toBeVisible();
+  await addAuthenticator(page);
+  await page.getByRole('button', { name: 'Add on this device' }).click();
+  await expect(page.getByText('It signs you in and unlocks your messages.')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'My laptop' })).not.toContainText(
+    'signs in only'
+  );
+});
+
+test('says so when an added passkey cannot unlock', async ({ page }) => {
+  await enrol(page, createInviteOnServer('admin'));
+  await addAuthenticator(page, { hasPrf: false, transport: 'usb' });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByLabel('Name for a new passkey').fill('My key');
+  await page.getByRole('button', { name: 'Add somewhere else' }).click();
+  await expect(page.getByText('Passkey added, but it only signs you in.')).toBeVisible();
 });

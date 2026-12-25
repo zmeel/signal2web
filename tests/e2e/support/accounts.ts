@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { addAuthenticator } from './authenticator.ts';
+import { addAuthenticator, type AuthenticatorSettings } from './authenticator.ts';
 
 export interface EnrolledAccount {
   readonly name: string;
@@ -23,18 +23,23 @@ export async function choosePassphrase(page: Page, passphrase: string): Promise<
   await page.getByLabel('Repeat the passphrase').fill(passphrase);
 }
 
+interface NewAccount extends AuthenticatorSettings {
+  readonly name?: string;
+  readonly passphrase?: string;
+}
+
 export async function enrol(
   page: Page,
   inviteLink: string,
-  { name = uniqueName('User'), hasPrf = true, passphrase = '' } = {}
+  { name = uniqueName('User'), passphrase = '', ...authenticator }: NewAccount = {}
 ): Promise<EnrolledAccount> {
-  await addAuthenticator(page, { hasPrf });
+  await addAuthenticator(page, authenticator);
   await page.goto(inviteLink);
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Continue' }).click();
   const recoveryCode = await saveRecoveryCode(page);
   await page.getByRole('button', { name: 'Create passkey' }).click();
-  if (!hasPrf) {
+  if (authenticator.hasPrf === false) {
     await choosePassphrase(page, passphrase);
     await page.getByRole('button', { name: 'Finish' }).click();
   }

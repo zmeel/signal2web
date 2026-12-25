@@ -53,6 +53,7 @@ you link your account, even if your phone offers to transfer the history.
 - [Setup](#setup)
 - [HTTPS and your proxy](#https-and-your-proxy)
 - [Linking Signal](#linking-signal)
+- [Passkeys that unlock messages](#passkeys-that-unlock-messages)
 - [Notifications](#notifications)
 - [Updates](#updates)
 - [Backup and restore](#backup-and-restore)
@@ -231,6 +232,15 @@ a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the
 ```bash
 sudo docker compose logs signal
 ```
+
+## Passkeys that unlock messages
+
+One passkey can both sign you in and unlock your messages, but only if the place where it is kept
+supports the PRF extension of passkeys. Some password managers do not. Such a passkey still signs
+you in, and your passphrase unlocks your messages.
+
+To avoid typing the passphrase, add a second passkey under **Settings > Passkeys** with **Add on
+this device**. The list shows which passkeys only sign you in.
 
 ## Notifications
 
