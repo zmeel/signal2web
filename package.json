@@ -1,6 +1,6 @@
 {
   "name": "signal2web",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Unofficial, self-hosted, multi-user web client for Signal",
   "private": true,
   "type": "module",
