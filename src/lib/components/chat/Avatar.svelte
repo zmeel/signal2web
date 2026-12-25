@@ -48,4 +48,14 @@
     background: light-dark(#ece8cf, #494525);
     color: light-dark(#5a510f, #eee6b0);
   }
+
+  /* These styles have only a few colours. */
+  :global(
+      :root:is([data-theme^='terminal'], [data-theme='home-computer'], [data-theme='field-guide'])
+    )
+    .avatar {
+    border: 1px solid var(--control-border);
+    background: none;
+    color: var(--text);
+  }
 </style>

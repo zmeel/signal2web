@@ -6,7 +6,7 @@
 
 <!-- The markup is on one line, because spaces inside would become visible. -->
 <!-- prettier-ignore -->
-<p dir="auto">{#each splitLinks(text) as part, index (index)}{#if part.link}<a href={part.link} target="_blank" rel="noopener noreferrer external">{part.text}</a>{:else}{part.text}{/if}{/each}</p>
+<p class="message-text" dir="auto">{#each splitLinks(text) as part, index (index)}{#if part.link}<a href={part.link} target="_blank" rel="noopener noreferrer external">{part.text}</a>{:else}{part.text}{/if}{/each}</p>
 
 <style>
   p {

@@ -103,7 +103,7 @@
   }
 
   button:hover {
-    background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.05));
+    background: var(--shade);
   }
 
   button[aria-current] {

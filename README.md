@@ -38,7 +38,8 @@ new messages. Use an installation only if you trust the person who runs it.
 - Warns you when the safety number of a contact changes
 - Notifications, if you want them, that never say who wrote or what
 - Disappearing messages disappear here too, including from the archive
-- Light and dark colours, on computers and phones
+- Light and dark colours, or a style such as an old terminal, a home computer or a field guide,
+  on computers and phones
 - Works entirely with the keyboard; press `Ctrl+/` for an overview
 
 Voice and video calls are not supported. Stickers, polls and view-once media show only
@@ -387,3 +388,6 @@ is also how `npm run dev` works.
 Functions have at most 20 lines. ESLint enforces this, and it cannot be switched
 off in a file. Comments explain why, not what. Never commit real phone numbers,
 messages, addresses or secrets; use made-up data.
+
+The fonts Bricolage Grotesque and Newsreader, used by the style "Field guide", have the
+[SIL Open Font License](src/styles/fonts/).

@@ -1,0 +1,6 @@
+/* Important, because some parts set the roundness of each corner themselves. */
+:root:is([data-theme^='terminal'], [data-theme='home-computer'], [data-theme='field-guide'])
+  body
+  :is(*, *::before, *::after) {
+  border-radius: 0 !important;
+}

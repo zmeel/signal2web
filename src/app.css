@@ -11,6 +11,8 @@
   --danger: light-dark(#a3312a, #f0a49d);
   --own: light-dark(#d9ece6, #24463f);
   --highlight: light-dark(#ffe9a8, #5d4d12);
+  /* Lies over another colour, to make something stand out a little. */
+  --shade: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.08));
   --radius: 0.6rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
@@ -106,6 +108,10 @@ textarea {
   color: var(--text);
 }
 
+::placeholder {
+  color: var(--text-muted);
+}
+
 input[type='checkbox'] {
   min-height: 0;
   width: 1.15rem;
@@ -169,7 +175,7 @@ button.quiet {
 }
 
 button.quiet:hover {
-  background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+  background: var(--shade);
 }
 
 /* Only for screen readers. */

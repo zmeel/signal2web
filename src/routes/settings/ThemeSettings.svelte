@@ -6,7 +6,12 @@
   const labels: Record<Theme, string> = {
     system: 'Same as this device',
     light: 'Light',
-    dark: 'Dark'
+    dark: 'Dark',
+    'terminal-green': 'Terminal, green',
+    'terminal-amber': 'Terminal, amber',
+    'terminal-white': 'Terminal, white',
+    'home-computer': 'Blue home computer',
+    'field-guide': 'Field guide'
   };
 
   let theme = $state<Theme>('system');
@@ -20,7 +25,7 @@
 <section class="card stack" aria-labelledby="theme-title">
   <h2 id="theme-title">Appearance</h2>
   <label>
-    Colours on this device
+    Style on this device
     <select bind:value={theme} onchange={() => setTheme(theme)}>
       {#each themes as option (option)}<option value={option}>{labels[option]}</option>{/each}
     </select>
