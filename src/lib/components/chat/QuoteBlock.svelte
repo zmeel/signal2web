@@ -39,9 +39,21 @@
 
   strong,
   .text {
-    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  strong {
+    display: block;
     white-space: nowrap;
+  }
+
+  /* Enough to recognise the message. The rest is one click away. */
+  .text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
   }
 </style>

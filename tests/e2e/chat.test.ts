@@ -24,6 +24,28 @@ test('replies to a message, and leads back to the original', async ({ page }) =>
   await expect(original.first()).toBeFocused();
 });
 
+for (const [kind, text] of [
+  ['sentences', 'We start with soup, then the main course, and after that dessert. '.repeat(8)],
+  ['a word without spaces', 'abcdefghij'.repeat(40)]
+]) {
+  test(`a quote with long ${kind} stays inside its bubble`, async ({ page }) => {
+    await openDemo(page);
+    await openChat(page, 'Weekend hikers');
+    await send(page, text?.trim() ?? '');
+    await message(page, text?.slice(0, 40) ?? '')
+      .getByRole('button', { name: 'Reply' })
+      .click();
+    await send(page, 'Sounds good!');
+    const reply = message(page, 'Sounds good!');
+    const quote = await reply.locator('.quote').boundingBox();
+    const bubble = await reply.locator('.bubble').boundingBox();
+    if (!quote || !bubble) throw new Error('Nothing to measure');
+    expect(quote.x).toBeGreaterThan(bubble.x);
+    expect(quote.x + quote.width).toBeLessThan(bubble.x + bubble.width);
+    expect(quote.height).toBeLessThan(130);
+  });
+}
+
 test('adds and removes a reaction', async ({ page }) => {
   await openDemo(page);
   await openChat(page, 'Weekend hikers');

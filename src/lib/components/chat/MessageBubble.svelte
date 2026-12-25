@@ -127,6 +127,8 @@
 
   .bubble {
     display: grid;
+    /* Without this, a long line that does not wrap would stick out of the bubble. */
+    grid-template-columns: minmax(0, auto);
     gap: 0.3rem;
     max-width: min(34rem, 80%);
     padding: 0.5rem 0.75rem;
