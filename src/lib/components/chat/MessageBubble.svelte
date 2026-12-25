@@ -20,6 +20,8 @@
     showsAuthor: boolean;
     /** The one message that the Tab key stops at. */
     isCurrent: boolean;
+    /** Whether a touch screen shows what can be done with it. */
+    isOpen: boolean;
     isPicking: boolean;
     isHighlighted: boolean;
     onreply: () => void;
@@ -37,6 +39,7 @@
     isSelecting,
     showsAuthor,
     isCurrent,
+    isOpen,
     isPicking,
     isHighlighted,
     ...on
@@ -47,6 +50,12 @@
   const tabindex = $derived(isCurrent ? 0 : -1);
   const authorName = $derived(message.author?.name ?? 'You');
 
+  const note = $derived.by(() => {
+    if (message.isDeleted) return 'Message deleted';
+    if (!message.notice) return '';
+    return `${noticeNames[message.notice]} · open Signal on your phone to see it`;
+  });
+
   const timerText = $derived(
     `Disappears ${formatDuration(message.expiresIn ?? 0)} after ${message.author ? 'reading' : 'sending'}`
   );
@@ -56,6 +65,22 @@
     on.onreact(emoji);
   }
 </script>
+
+{#snippet facts()}
+  <span class="facts">
+    <!-- The direction keeps this out of the choice between left-to-right and right-to-left. -->
+    <span dir="ltr">
+      {#if message.expiresIn}
+        <span class="timer" title={timerText}><Icon name="timer" /></span>
+        <span class="visually-hidden">{timerText}</span>
+      {/if}
+      {#if message.isEdited}Edited{/if}
+      <time datetime={new Date(message.sentAt).toISOString()} title={formatMoment(message.sentAt)}>
+        {formatTime(message.sentAt)}
+      </time>
+    </span>
+  </span>
+{/snippet}
 
 <div class={{ line: true, own: !message.author }}>
   <div class={{ bubble: true, highlighted: isHighlighted }}>
@@ -69,24 +94,20 @@
       />
     {/if}
     {#each message.attachments as attachment, index (index)}<Attachment {attachment} />{/each}
-    {#if message.isDeleted}<p class="note">Message deleted</p>{/if}
-    {#if message.notice}
-      <p class="note">{noticeNames[message.notice]} · open Signal on your phone to see it</p>
+    {#if note}
+      <p class="note">
+        {note}
+        {#if !message.text}{@render facts()}{/if}
+      </p>
     {/if}
-    {#if message.text}<MessageText text={message.text} />{/if}
-    <span class="facts">
-      {#if message.expiresIn}
-        <span class="timer" title={timerText}><Icon name="timer" /></span>
-        <span class="visually-hidden">{timerText}</span>
-      {/if}
-      {#if message.isEdited}Edited{/if}
-      <time datetime={new Date(message.sentAt).toISOString()} title={formatMoment(message.sentAt)}>
-        {formatTime(message.sentAt)}
-      </time>
-    </span>
+    {#if message.text}
+      <MessageText text={message.text}>{@render facts()}</MessageText>
+    {:else if !note}
+      {@render facts()}
+    {/if}
   </div>
   {#if !isSelecting}
-    <div class={{ actions: true, visible: isPicking }}>
+    <div class={{ actions: true, visible: isPicking, open: isOpen }}>
       {#if canAnswer}
         <IconButton icon="reply" label="Reply" {tabindex} onclick={on.onreply} />
         <IconButton
@@ -103,16 +124,18 @@
     </div>
   {/if}
 </div>
-<div class={{ below: true, own: !message.author }}>
-  {#if isPicking}
-    <ReactionPicker
-      current={ownReaction(message)}
-      onchoose={choose}
-      onclose={() => on.onpick(false)}
-    />
-  {/if}
-  <ReactionList reactions={message.reactions} onchoose={on.onreact} />
-</div>
+{#if isPicking || message.reactions.length > 0}
+  <div class={{ below: true, own: !message.author }}>
+    {#if isPicking}
+      <ReactionPicker
+        current={ownReaction(message)}
+        onchoose={choose}
+        onclose={() => on.onpick(false)}
+      />
+    {/if}
+    <ReactionList reactions={message.reactions} onchoose={on.onreact} />
+  </div>
+{/if}
 
 <style>
   .line {
@@ -129,9 +152,9 @@
     display: grid;
     /* Without this, a long line that does not wrap would stick out of the bubble. */
     grid-template-columns: minmax(0, auto);
-    gap: 0.3rem;
+    gap: 0.2rem;
     max-width: min(34rem, 80%);
-    padding: 0.5rem 0.75rem;
+    padding: 0.4rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: 0.9rem;
     border-end-start-radius: 0.25rem;
@@ -154,12 +177,22 @@
   }
 
   .facts {
+    float: inline-end;
+    justify-self: end;
+    /* Level with the last line of the text, or below it if there is no room. */
+    margin-block-start: 0.35rem;
+    margin-inline-start: 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-style: normal;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .facts > span {
     display: flex;
     gap: 0.3rem;
     align-items: center;
-    justify-self: end;
-    color: var(--text-muted);
-    font-size: 0.75rem;
   }
 
   .timer :global(svg) {
@@ -173,6 +206,7 @@
   }
 
   .note {
+    display: flow-root;
     color: var(--text-muted);
     font-style: italic;
   }
@@ -200,7 +234,35 @@
     }
   }
 
-  @media (max-width: 48rem) {
+  /* Without a mouse, a tap on the message shows the buttons below it. Until then they take
+     no room, but a screen reader or a keyboard can still reach them. */
+  @media (hover: none) {
+    .line {
+      flex-wrap: wrap;
+    }
+
+    .bubble {
+      max-width: min(34rem, 88%);
+    }
+
+    .actions {
+      flex-basis: 100%;
+    }
+
+    .own .actions {
+      justify-content: end;
+    }
+
+    :global(article:not(:focus-visible, :has(:focus-visible))) .actions:not(.visible, .open) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (hover: hover) and (max-width: 48rem) {
     .bubble {
       max-width: calc(100% - 5.5rem);
     }

@@ -1,7 +1,7 @@
 import { expectAccessible } from './support/accessible.ts';
 import { enrol } from './support/accounts.ts';
 import { addAuthenticator } from './support/authenticator.ts';
-import { chatButton, message, openChat, openDemo } from './support/chats.ts';
+import { act, chatButton, message, openChat, openDemo } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
@@ -20,8 +20,8 @@ test('chats have no detectable accessibility problems', async ({ page }) => {
   await expectAccessible(page);
   await page.getByRole('list', { name: 'Found messages' }).getByRole('button').click();
   const target = message(page, 'Chocolate is the important part.');
-  await target.getByRole('button', { name: 'Reply' }).click();
-  await target.getByRole('button', { name: 'React' }).click();
+  await act(target, 'Reply');
+  await act(target, 'React');
   await expectAccessible(page);
 });
 

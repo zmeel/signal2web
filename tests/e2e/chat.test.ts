@@ -1,4 +1,12 @@
-import { chatButton, message, messageField, openChat, openDemo, send } from './support/chats.ts';
+import {
+  act,
+  chatButton,
+  message,
+  messageField,
+  openChat,
+  openDemo,
+  send
+} from './support/chats.ts';
 import { expect, test } from './support/test.ts';
 
 test('sends a message and shows the answer', async ({ page }) => {
@@ -16,7 +24,7 @@ test('replies to a message, and leads back to the original', async ({ page }) =>
   await openDemo(page);
   await openChat(page, 'Weekend hikers');
   const original = message(page, 'I will bring extra.');
-  await original.getByRole('button', { name: 'Reply' }).click();
+  await act(original, 'Reply');
   await send(page, 'Thank you!');
   const reply = message(page, 'Thank you!').first();
   const quote = reply.getByRole('button', { name: /Ana Demo.*I will bring extra/ });
@@ -32,9 +40,7 @@ for (const [kind, text] of [
     await openDemo(page);
     await openChat(page, 'Weekend hikers');
     await send(page, text?.trim() ?? '');
-    await message(page, text?.slice(0, 40) ?? '')
-      .getByRole('button', { name: 'Reply' })
-      .click();
+    await act(message(page, text?.slice(0, 40) ?? ''), 'Reply');
     await send(page, 'Sounds good!');
     const reply = message(page, 'Sounds good!');
     const quote = await reply.locator('.quote').boundingBox();
@@ -50,12 +56,75 @@ test('adds and removes a reaction', async ({ page }) => {
   await openDemo(page);
   await openChat(page, 'Weekend hikers');
   const target = message(page, 'I will bring extra.');
-  await target.getByRole('button', { name: 'React' }).click();
+  await act(target, 'React');
   await target.getByRole('button', { name: 'Celebration' }).click();
   const reaction = target.getByRole('button', { name: '🎉 You' });
   await expect(reaction).toBeVisible();
   await reaction.click();
   await expect(reaction).toBeHidden();
+});
+
+test('a phone shows the buttons of a message after a tap', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'With a mouse, pointing at a message is enough');
+  await openDemo(page);
+  await openChat(page, 'Weekend hikers');
+  const target = message(page, 'I will bring extra.');
+  const reply = target.getByRole('button', { name: 'Reply' });
+  // Still there for screen readers, but too small to see or hit.
+  expect((await reply.locator('..').boundingBox())?.width).toBe(1);
+  await target.getByText('I will bring extra.').tap();
+  await expect(reply).toBeInViewport({ ratio: 1 });
+  await target.getByText('I will bring extra.').tap();
+  expect((await reply.locator('..').boundingBox())?.width).toBe(1);
+  await act(target, 'Select');
+  await expect(page.getByText('1 selected')).toBeVisible();
+});
+
+test('a phone has one bar above a chat, and above the archive', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'There is room for both on a larger screen');
+  await openDemo(page);
+  const settings = page.getByRole('link', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  await openChat(page, 'Weekend hikers');
+  await expect(settings).toBeHidden();
+  await page.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(settings).toBeVisible();
+  await page.getByRole('button', { name: 'Open the archive' }).click();
+  await page.getByRole('button', { name: /archived messages/i }).click();
+  await expect(page.getByRole('heading', { name: 'Archived messages' })).toBeVisible();
+  await expect(settings).toBeHidden();
+});
+
+test('the time stands behind the last line of a message', async ({ page }) => {
+  await openDemo(page);
+  await openChat(page, 'Mira Demo');
+  await send(page, 'Fine');
+  const own = message(page, 'Fine').first();
+  expect((await own.locator('.bubble').boundingBox())?.height).toBeLessThan(45);
+});
+
+test('the time stands on the left behind text that is written from the right', async ({ page }) => {
+  await openDemo(page);
+  await openChat(page, 'Mira Demo');
+  await send(page, 'שלום');
+  const text = message(page, 'שלום').first().locator('.message-text');
+  const space = await text.evaluate((paragraph) => {
+    const range = document.createRange();
+    const letters = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+    while (letters.nextNode() && !letters.currentNode.textContent?.trim());
+    range.selectNode(letters.currentNode);
+    const time = paragraph.querySelector('time')?.getBoundingClientRect();
+    return range.getBoundingClientRect().left - (time?.right ?? Infinity);
+  });
+  expect(space).toBeGreaterThan(8);
+});
+
+test('a conversation stays together on a wide screen', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Phones are not that wide');
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await openDemo(page);
+  await openChat(page, 'Weekend hikers');
+  expect((await page.getByRole('feed').boundingBox())?.width).toBeLessThan(900);
 });
 
 test('sends files, and shows only pictures inside the page', async ({ page }) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { on } from 'svelte/events';
   import { formatDay } from '#lib/client/dates.ts';
   import type { Conversation } from '#lib/client/messages/conversation.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
@@ -40,6 +41,7 @@
 
   let scroller: HTMLElement;
   let chosenId = $state<string>();
+  let openedId = $state<string>();
   let pickingId = $state<string>();
   let highlightedId = $state<string>();
 
@@ -57,11 +59,16 @@
     return messageId !== undefined && conversation.find(messageId)?.isDeleted === true;
   }
 
-  function showsAuthor(index: number): boolean {
+  /** Such messages are close together. The archive names the chat of each one instead. */
+  function followsOwnAuthor(index: number): boolean {
     const [previous, message] = [messages[index - 1], messages[index]];
-    if (!message?.author) return false;
-    if (chat?.kind !== 'group') return !chat;
-    return startsDay(index) || previous?.author?.address !== message.author.address;
+    if (!chat || startsDay(index)) return false;
+    return previous?.author?.address === message?.author?.address;
+  }
+
+  function showsAuthor(index: number): boolean {
+    if (!messages[index]?.author) return false;
+    return chat?.kind === 'group' ? !followsOwnAuthor(index) : !chat;
   }
 
   /** Moves to a message, also from outside, such as after searching. */
@@ -100,12 +107,32 @@
   }
 
   async function react(message: Message, emoji: string) {
+    openedId = undefined;
     if (chat && !isReadOnly) await task.run(() => toggleReaction(chat, message, emoji));
   }
 
   function closePicker(message: Message, isPicking: boolean) {
     pickingId = isPicking ? message.messageId : undefined;
     if (!isPicking) void goTo(message.messageId);
+  }
+
+  function reply(message: Message) {
+    openedId = undefined;
+    onreply?.(message);
+  }
+
+  function select({ messageId }: Message) {
+    openedId = undefined;
+    selection.toggle(messageId);
+  }
+
+  /** For touch screens; with a mouse, pointing at a message is enough. */
+  function handleTap({ target }: MouseEvent) {
+    if (!(target instanceof Element) || target.closest('a, button, label, video, audio')) return;
+    // A long press selects text, and that should not change anything else.
+    if (getSelection()?.isCollapsed === false) return;
+    const id = target.closest('article')?.dataset['id'];
+    openedId = id === openedId ? undefined : id;
   }
 
   function move(index: number) {
@@ -164,11 +191,12 @@
       aria-label="Messages"
       aria-busy={task.isRunning}
       {@attach onKey(handleKey)}
+      {@attach (feed) => on(feed, 'click', handleTap)}
     >
       {#each messages as message, index (message.messageId)}
         {#if startsDay(index)}<p class="day">{formatDay(message.sentAt)}</p>{/if}
         <article
-          class={{ selecting: selection.isActive }}
+          class={{ selecting: selection.isActive, close: followsOwnAuthor(index) }}
           data-id={message.messageId}
           aria-label="{message.author?.name ?? 'You'}: {previewText(message)}"
           onfocusin={() => (chosenId = message.messageId)}
@@ -184,10 +212,11 @@
             isSelecting={selection.isActive}
             showsAuthor={showsAuthor(index)}
             isCurrent={message.messageId === currentId}
+            isOpen={message.messageId === openedId}
             isPicking={message.messageId === pickingId}
             isHighlighted={message.messageId === highlightedId}
-            onreply={() => onreply?.(message)}
-            onselect={() => selection.toggle(message.messageId)}
+            onreply={() => reply(message)}
+            onselect={() => select(message)}
             onpick={(isPicking) => closePicker(message, isPicking)}
             onreact={(emoji) => react(message, emoji)}
             onopenquote={(id) => task.run(() => openQuoted(id))}
@@ -222,19 +251,25 @@
   }
 
   .content {
-    margin-bottom: auto;
+    width: 100%;
+    max-width: var(--conversation-width);
+    margin: 0 auto auto;
     padding: 1rem;
   }
 
   .messages {
     display: grid;
-    gap: 0.5rem;
   }
 
   article {
     position: relative;
     min-width: 0;
+    margin-top: 0.5rem;
     border-radius: 0.9rem;
+  }
+
+  .close {
+    margin-top: 0.15rem;
   }
 
   /* Room for the checkbox. */
@@ -245,7 +280,7 @@
   label {
     display: flex;
     position: absolute;
-    inset: -0.25rem -0.5rem;
+    inset: 0 -0.5rem;
     align-items: center;
     justify-content: end;
     padding: 0.6rem;
@@ -268,5 +303,11 @@
   .older {
     display: block;
     margin: 0 auto 0.5rem;
+  }
+
+  @media (max-width: 48rem) {
+    .content {
+      padding: 0.75rem;
+    }
   }
 </style>

@@ -134,6 +134,8 @@
     display: grid;
     gap: 0.5rem;
     padding: 0.5rem;
+    /* In line with the messages above it. */
+    padding-inline: max(0.5rem, (100% - var(--conversation-width)) / 2);
     border-top: 1px solid var(--border);
     background: var(--raised);
   }

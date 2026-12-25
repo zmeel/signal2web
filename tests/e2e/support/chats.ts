@@ -31,3 +31,10 @@ export async function send(page: Page, text: string): Promise<void> {
   await messageField(page).fill(text);
   await page.getByRole('button', { name: 'Send' }).click();
 }
+
+/** A touch screen shows the buttons of a message after a tap on it. */
+export async function act(target: Locator, action: 'Reply' | 'React' | 'Select'): Promise<void> {
+  const button = target.getByRole('button', { name: action });
+  await target.locator('.message-text').last().click();
+  await button.click();
+}
