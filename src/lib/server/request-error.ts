@@ -18,9 +18,10 @@ const statusByCode = {
   identity_changed: 409,
   too_late: 409,
   too_large: 413,
-  storage_full: 507,
-  send_failed: 502,
-  signal_unavailable: 502,
+  // Not in the range from 500: some proxies replace such answers with a page of their own.
+  storage_full: 409,
+  send_failed: 424,
+  signal_unavailable: 424,
   too_many_requests: 429
 } as const;
 

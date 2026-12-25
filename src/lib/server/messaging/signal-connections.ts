@@ -10,6 +10,7 @@ import { receiveRead } from './read.ts';
 import { receiveEdit } from './receive-edit.ts';
 import { receiveMessage } from './receive-message.ts';
 import { receiveDeletion } from './remote-deletion.ts';
+import { receiveNames } from './save-chat.ts';
 import {
   deleteSignalAccount,
   findSignalAccount,
@@ -41,6 +42,8 @@ async function handleEvent(context: AppContext, userId: string, event: IncomingE
       return receiveRead(context, userId, event.read);
     case 'identity':
       return receiveNewIdentity(context, userId, event.person);
+    case 'names':
+      return receiveNames(context, userId, event.contacts);
   }
 }
 

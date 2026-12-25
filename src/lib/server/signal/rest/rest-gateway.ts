@@ -3,14 +3,15 @@ import type { ReadMessage } from '../../../shared/messages.ts';
 import { describeError, log } from '../../logger.ts';
 import { second } from '../../security/durations.ts';
 import type {
-  Contact,
+  ContactList,
   IncomingEvent,
   MessageToSend,
   ReactionToSend,
   SignalDevices,
   SignalGateway
 } from '../gateway.ts';
-import { ApiClient, longTimeout, SignalApiError } from './api-client.ts';
+import { SignalApiError } from '../signal-api-error.ts';
+import { ApiClient, longTimeout } from './api-client.ts';
 import { Directory } from './directory.ts';
 import { createMessageBody } from './message-body.ts';
 import { payloadSchema } from './payload-schema.ts';
@@ -42,18 +43,19 @@ export class RestGateway implements SignalGateway, SignalDevices {
 
   subscribe(accountId: string, onEvent: (event: IncomingEvent) => void): () => Promise<void> {
     let number = '';
-    // Looking up names takes time, so messages wait for each other to stay in order.
+    // Looking up names takes time, so everything waits for its turn to stay in order.
     let queue = Promise.resolve();
     const findUrl = async () => {
-      const account = await this.#findAccount(accountId);
-      number = account.number;
+      number = (await this.#findAccount(accountId)).number;
       // The service reports messages under the number, if the account has one.
       return this.#api.url(['v1', 'receive', number || accountId]);
     };
     const onData = (data: string) => {
-      const account = { id: accountId, number };
-      queue = queue.then(() => this.#receive(account, data, onEvent));
+      queue = queue.then(() => this.#receive({ id: accountId, number }, data, onEvent));
     };
+    this.#directory.prepare(accountId, (contacts) => {
+      queue = queue.then(() => onEvent({ type: 'names', contacts }));
+    });
     const receiver = new Receiver({ findUrl, onData });
     return async () => {
       await receiver.stop();
@@ -121,7 +123,7 @@ export class RestGateway implements SignalGateway, SignalDevices {
     }
   }
 
-  listContacts(accountId: string): Promise<Contact[]> {
+  listContacts(accountId: string): Promise<ContactList> {
     return this.#directory.contacts(accountId);
   }
 

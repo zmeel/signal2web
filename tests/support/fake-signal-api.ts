@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { buffer } from 'node:stream/consumers';
+import { setTimeout as wait } from 'node:timers/promises';
 import { WebSocketServer, type WebSocket } from 'ws';
 
 interface Account {
@@ -27,6 +28,9 @@ export class FakeSignalApi {
   readonly answers = new Map<string, Answer>();
   readonly #sockets = new Map<string, WebSocket>();
   readonly #server = createServer((request, response) => void this.#handle(request, response));
+  /** How long collecting contacts takes, in milliseconds. */
+  contactDelay = 0;
+  address = '';
   #lastSentAt = Date.now();
 
   async start(port = 0, host = '127.0.0.1'): Promise<string> {
@@ -37,7 +41,8 @@ export class FakeSignalApi {
       socket.on('close', () => this.#sockets.delete(account));
     });
     await new Promise<void>((resolve) => this.#server.listen(port, host, resolve));
-    return `http://${host}:${(this.#server.address() as AddressInfo).port}`;
+    this.address = `http://${host}:${(this.#server.address() as AddressInfo).port}`;
+    return this.address;
   }
 
   stop(): void {
@@ -67,6 +72,7 @@ export class FakeSignalApi {
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
     const path = decodeURIComponent(new URL(url, 'http://fake').pathname);
     this.requests.push({ method, path, body });
+    if (path.startsWith('/v1/contacts')) await wait(this.contactDelay);
     const fixed = [...this.answers].find(([start]) => path.startsWith(start))?.[1];
     const [status, answer] = fixed ?? this.#answer(method, path);
     response.writeHead(status);

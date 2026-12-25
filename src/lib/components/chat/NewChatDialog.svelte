@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { callApi } from '#lib/client/api.ts';
   import { fold } from '#lib/client/messages/message-index.ts';
   import { neutralise } from '#lib/client/messages/safe-text.ts';
@@ -8,11 +9,18 @@
   import Avatar from './Avatar.svelte';
 
   type Contact = Omit<ChatDetails, 'chatId'>;
+  interface ContactList {
+    contacts: Contact[];
+    isComplete: boolean;
+  }
 
   let { onselect }: { onselect: (chatId: string) => void } = $props();
 
+  const loading = new Task();
   const task = new Task();
   let dialog: HTMLDialogElement;
+  let isComplete = $state(true);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let query = $state('');
   let contacts = $state.raw<readonly Contact[]>([]);
   const matches = $derived(contacts.filter(({ title }) => fold(title).includes(fold(query))));
@@ -20,15 +28,26 @@
   export function open(): void {
     query = '';
     dialog.showModal();
-    void task.run(load);
+    void loading.run(load);
   }
 
+  /** Until the server has collected everything, new names keep appearing. */
   async function load() {
-    const result = await callApi<{ contacts: Contact[] }>('GET', '/api/signal/contacts');
+    clearTimeout(timer);
+    const result = await callApi<ContactList>('GET', '/api/signal/contacts');
     contacts = result.contacts
       .map((contact) => ({ ...contact, title: neutralise(contact.title) }))
       .toSorted((a, b) => a.title.localeCompare(b.title));
+    isComplete = result.isComplete;
+    if (!isComplete && dialog.open) timer = setTimeout(() => void loading.run(load), 3000);
   }
+
+  function stop() {
+    clearTimeout(timer);
+    isComplete = true;
+  }
+
+  onDestroy(stop);
 
   async function start({ address }: Contact) {
     const { chatId } = await callApi<{ chatId: string }>('POST', '/api/chats', { address });
@@ -37,14 +56,16 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="new-chat-title">
+<dialog bind:this={dialog} aria-labelledby="new-chat-title" onclose={stop}>
   <div class="stack">
     <h2 id="new-chat-title">New chat</h2>
     <input type="search" aria-label="Search contacts" placeholder="Search" bind:value={query} />
-    <FailureMessage message={task.failure} />
+    <FailureMessage message={task.failure || loading.failure} />
     <p class="muted" role="status">
-      {#if contacts.length === 0 && task.isRunning}Loading contacts…
-      {:else if matches.length === 0 && !task.failure}No contacts found.{/if}
+      {#if contacts.length === 0 && loading.isRunning}Loading contacts…
+      {:else if !isComplete}Still collecting your contacts from Signal. The first time, this can
+        take a few minutes.
+      {:else if matches.length === 0 && !loading.failure}No contacts found.{/if}
     </p>
     <ul aria-label="Contacts">
       {#each matches as contact (contact.address)}

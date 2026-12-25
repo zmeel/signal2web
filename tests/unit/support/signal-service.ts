@@ -20,23 +20,28 @@ export async function startFakeApi(): Promise<{ api: FakeSignalApi; url: string 
   return { api, url };
 }
 
+/** Also until the names are loaded, which are not what most tests are about. */
 async function untilConnected(api: FakeSignalApi): Promise<void> {
   await vi.waitFor(() => {
+    // The second time is for people outside the contact list, and comes last.
+    if (api.sent('/v1/contacts').length < 2) throw new Error('Not prepared yet');
     if (!api.isListening(own.number)) throw new Error('Not connected yet');
   });
 }
 
+const hikersGroup = { id: hikers, name: 'Weekend hikers', blocked: false, member: true };
+const everyone = [contact(mira, 'Mira'), contact(joost, 'Joost')];
+
 /** A gateway that receives for one account, and everything it passes on. */
-export async function startReceiving() {
+export async function startReceiving({ contacts = everyone } = {}) {
   const { api, url } = await startFakeApi();
-  api.accounts = [own];
-  api.contacts = [contact(mira, 'Mira'), contact(joost, 'Joost')];
-  api.groups = [{ id: hikers, name: 'Weekend hikers', blocked: false, member: true }];
+  Object.assign(api, { accounts: [own], contacts, groups: [hikersGroup] });
   const gateway = new RestGateway(url);
   const events: IncomingEvent[] = [];
   const stop = gateway.subscribe(own.aci, (event) => void events.push(event));
   onTestFinished(stop);
   await untilConnected(api);
+  events.length = 0;
   const receive = async (envelope: object, extra?: object) => {
     const before = events.length;
     api.deliver(own.number, envelope, extra);

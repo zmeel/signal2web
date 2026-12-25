@@ -3,7 +3,7 @@ import type { AppContext } from '../app-context.ts';
 import { describeError, log } from '../logger.ts';
 import { RequestError, type ErrorCode } from '../request-error.ts';
 import { groupPrefix } from '../signal/gateway.ts';
-import { SignalApiError } from '../signal/rest/api-client.ts';
+import { SignalApiError } from '../signal/signal-api-error.ts';
 import { findChatIdByAddress, requireChat, setNewIdentity } from './chats.ts';
 import { chatFingerprint } from './fingerprints.ts';
 import { publish } from './publish.ts';

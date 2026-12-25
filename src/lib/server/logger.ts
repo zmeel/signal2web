@@ -1,3 +1,5 @@
+import { SignalApiError } from './signal/signal-api-error.ts';
+
 /**
  * The only way this app writes logs. Fields are limited to technical facts, so
  * message content, names and secrets have no place to end up by accident.
@@ -8,6 +10,8 @@ interface LogFields {
   /** Code locations only; the error's message could quote private data. */
   errorLocation?: string[];
   route?: string;
+  /** One of a few fixed words. */
+  reason?: string;
 }
 
 export type LogEvent =
@@ -32,5 +36,6 @@ export function describeError(error: unknown): LogFields {
   if (!(error instanceof Error)) return { errorName: typeof error };
   const lines = error.stack?.split('\n').map((line) => line.trim()) ?? [];
   const errorLocation = lines.filter((line) => /^at .+:\d+:\d+\)?$/.test(line)).slice(0, 8);
-  return { errorName: error.name, errorLocation };
+  const reason = error instanceof SignalApiError ? { reason: error.reason } : {};
+  return { errorName: error.name, ...reason, errorLocation };
 }

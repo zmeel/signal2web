@@ -20,7 +20,7 @@ const silentGateway = {
   react: async () => {},
   deleteForEveryone: async () => {},
   confirmRead: async () => {},
-  listContacts: async () => [],
+  listContacts: async () => ({ contacts: [], isComplete: true }),
   acceptIdentity: async () => {},
   deleteLeftovers: async () => {}
 };

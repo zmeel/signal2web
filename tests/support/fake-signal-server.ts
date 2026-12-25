@@ -7,6 +7,8 @@ export interface Control {
   /** Scans the QR code with the phone of this account. */
   readonly scan?: { readonly number: string; readonly aci: string };
   readonly contacts?: Record<string, unknown>[];
+  /** Makes collecting contacts slow, in milliseconds. */
+  readonly contactDelay?: number;
   readonly deliver?: {
     readonly account: string;
     readonly envelope: object;
@@ -18,7 +20,8 @@ export interface Control {
 
 const api = new FakeSignalApi();
 
-function apply({ scan, contacts, deliver, forget }: Control): void {
+function apply({ scan, contacts, contactDelay, deliver, forget }: Control): void {
+  if (contactDelay !== undefined) api.contactDelay = contactDelay;
   if (scan) api.accounts = [...api.accounts, scan];
   if (contacts) api.contacts = contacts;
   if (deliver) api.deliver(deliver.account, deliver.envelope, deliver.extra);

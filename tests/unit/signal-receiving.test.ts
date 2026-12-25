@@ -1,5 +1,13 @@
 import { expect, test, vi } from 'vitest';
-import { from, hikers, joost, mira, own, startReceiving } from './support/signal-service.ts';
+import {
+  contact,
+  from,
+  hikers,
+  joost,
+  mira,
+  own,
+  startReceiving
+} from './support/signal-service.ts';
 
 const direct = { kind: 'direct', address: mira.aci, title: 'Mira' };
 const miraPerson = { address: mira.aci, name: 'Mira' };
@@ -118,6 +126,16 @@ test('ignores broken reports, other accounts and messages without content', asyn
   api.deliver(own.number, from(mira, 'Mira', { typingMessage: { action: 'STARTED' } }));
   await receive(from(mira, 'Mira', { dataMessage: { timestamp: 1001, message: 'Real' } }));
   expect(events).toHaveLength(1);
+});
+
+test('passes on a name that becomes known after the message', async () => {
+  const { api, receive } = await startReceiving({ contacts: [] });
+  const sentMessage = { timestamp: 1000, message: 'Hi', destinationUuid: mira.aci };
+  const [message] = await receive(from(own, 'Me', { syncMessage: { sentMessage } }));
+  expect(message).toMatchObject({ message: { chat: { title: 'Unknown contact' } } });
+  api.contacts = [contact(mira, 'Mira')];
+  const events = await receive(from(own, 'Me', { syncMessage: { type: 'CONTACTS_SYNC' } }));
+  expect(events).toEqual([{ type: 'names', contacts: [direct] }]);
 });
 
 test('connects again after an interruption', async () => {

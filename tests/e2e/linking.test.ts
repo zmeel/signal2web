@@ -48,7 +48,8 @@ function deliver(content: object) {
 async function link(page: Page) {
   await openLinkDialog(page, 'Link Signal account');
   await expectAccessible(page);
-  await control({ scan: own, contacts: [contact] });
+  // Longer than the server waits, like the first time with many contacts.
+  await control({ scan: own, contacts: [contact], contactDelay: 9000 });
   await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
   await expectAccessible(page);
   await page.getByLabel('Code', { exact: true }).fill(await readCode());
@@ -59,9 +60,11 @@ async function link(page: Page) {
 
 async function startChat(page: Page) {
   await page.getByRole('button', { name: 'New chat' }).click();
+  await expect(page.getByText('Still collecting your contacts')).toBeVisible({ timeout: 8000 });
   await page.getByRole('searchbox', { name: 'Search contacts' }).fill('mira');
   const choice = page.getByRole('dialog').getByRole('button', { name: 'Mira Test' });
-  await expect(choice).toBeVisible();
+  await expect(choice).toBeVisible({ timeout: 15_000 });
+  await control({ contactDelay: 0 });
   await expectAccessible(page);
   await choice.click();
   await page.getByRole('textbox', { name: 'Message' }).fill('Hello Mira');

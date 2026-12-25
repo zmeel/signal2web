@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { buffer } from 'node:stream/consumers';
 import { expect, test } from 'vitest';
-import { SignalApiError } from '../../src/lib/server/signal/rest/api-client.ts';
+import { SignalApiError } from '../../src/lib/server/signal/signal-api-error.ts';
 import { RestGateway } from '../../src/lib/server/signal/rest/rest-gateway.ts';
 import { contact, hikers, joost, mira, own, startFakeApi } from './support/signal-service.ts';
 
@@ -76,7 +76,9 @@ test('lists people and groups that can be written to', async () => {
     { id: hikers, name: '', blocked: false, member: true },
     { id: 'group.left', name: 'Left', blocked: false, member: false }
   ];
-  expect(await gateway.listContacts(own.aci)).toEqual([
+  const { contacts, isComplete } = await gateway.listContacts(own.aci);
+  expect(isComplete).toBe(true);
+  expect(contacts).toEqual([
     { kind: 'direct', address: own.aci, title: 'Note to Self' },
     { kind: 'direct', address: mira.aci, title: 'Mira Profile' },
     { kind: 'group', address: hikers, title: 'Unnamed group' }
@@ -126,4 +128,14 @@ test('removes forgotten files only when they stay behind', async () => {
   api.files.set('new.jpg', new Uint8Array(1));
   await gateway.deleteLeftovers();
   expect([...api.files.keys()]).toEqual(['new.jpg']);
+});
+
+test('shows people when only the groups cannot be loaded', async () => {
+  const { api, gateway } = await setUp();
+  api.contacts = [contact(mira, 'Mira')];
+  api.answers.set('/v1/groups', [400, { error: 'Broken' }]);
+  const { contacts } = await gateway.listContacts(own.aci);
+  expect(contacts.map(({ title }) => title)).toEqual(['Note to Self', 'Mira']);
+  api.answers.set('/v1/contacts', [400, { error: 'Broken' }]);
+  await expect(new RestGateway(api.address).listContacts(own.aci)).rejects.toThrow('refused');
 });

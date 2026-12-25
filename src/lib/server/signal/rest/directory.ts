@@ -1,10 +1,18 @@
 import { z } from 'zod';
 import type { Person } from '../../../shared/messages.ts';
 import { describeError, log } from '../../logger.ts';
-import { hour, minute } from '../../security/durations.ts';
-import { groupPrefix, type Contact } from '../gateway.ts';
-import type { ApiClient } from './api-client.ts';
+import { hour, minute, second } from '../../security/durations.ts';
+import {
+  groupPrefix,
+  hasName,
+  unknownContact,
+  unnamedGroup,
+  type Contact,
+  type ContactList
+} from '../gateway.ts';
+import { longTimeout, type ApiClient } from './api-client.ts';
 import type { Address } from './payload-schema.ts';
+import { SlowSource } from './slow-source.ts';
 
 const contactSchema = z.object({
   uuid: z.string(),
@@ -27,14 +35,22 @@ const groupSchema = z.object({
 });
 type ApiGroup = z.infer<typeof groupSchema>;
 
-interface Names {
-  readonly loadedAt: number;
-  readonly people: ReadonlyMap<string, string>;
-  readonly groups: readonly ApiGroup[];
+/** What is known about the contacts of one account. */
+interface Sources {
+  /** People in the user's contact list. */
+  readonly contacts: SlowSource<ApiContact[]>;
+  /** The names of everyone the account ever came across, such as members of groups. */
+  readonly names: SlowSource<ReadonlyMap<string, string>>;
+  readonly groups: SlowSource<ApiGroup[]>;
+  /** The names that were passed on already, by address. */
+  readonly reported: Map<string, string>;
 }
 
-const unknown = 'Unknown contact';
-const unnamed = 'Unnamed group';
+/** A message without the right name is better than one that arrives much later. */
+const patienceForNames = 5 * second;
+/** The browser asks again when the list is not complete yet. */
+const patienceForContacts = 5 * second;
+
 export const noteToSelf = 'Note to Self';
 
 /** The group ID as the service expects it: signal-cli's own ID, encoded once more. */
@@ -50,7 +66,11 @@ export function toAddress({ uuid, number }: Address): string | undefined {
 function nameOf(contact: ApiContact): string {
   const { nickname, name, profile, username, number } = contact;
   const profileName = [profile?.given_name, profile?.lastname].filter(Boolean).join(' ');
-  return nickname?.name || name || profileName || username || number || unknown;
+  return nickname?.name || name || profileName || username || number || unknownContact;
+}
+
+function isAddressOf({ uuid, number }: ApiContact, address: string): boolean {
+  return uuid.toLowerCase() === address || number === address;
 }
 
 function namesByAddress(contacts: readonly ApiContact[]): Map<string, string> {
@@ -63,17 +83,41 @@ function namesByAddress(contacts: readonly ApiContact[]): Map<string, string> {
   return names;
 }
 
-/** Knows the names of people and groups, which Signal mostly leaves out of messages. */
+type NamesListener = (contacts: readonly Contact[]) => void;
+
+/**
+ * Knows the names of people and groups, which Signal mostly leaves out of messages.
+ * signal-cli looks up the profile of every contact before it answers. With many contacts
+ * that takes minutes the first time, so all of this happens in the background.
+ */
 export class Directory {
   readonly #api: ApiClient;
-  readonly #names = new Map<string, Promise<Names>>();
+  readonly #sources = new Map<string, Sources>();
+  readonly #listeners = new Map<string, NamesListener>();
 
   constructor(api: ApiClient) {
     this.#api = api;
   }
 
+  /**
+   * Starts loading, so everything is there by the time that it is needed. Names that
+   * come too late for a message are passed on afterwards.
+   */
+  prepare(accountId: string, onNames: NamesListener): void {
+    this.#listeners.set(accountId, onNames);
+    void this.#loadAll(accountId);
+  }
+
+  /** For when names or groups have changed. */
+  reload(accountId: string): void {
+    const { contacts, names, groups } = this.#of(accountId);
+    for (const source of [contacts, names, groups]) source.expire();
+    void this.#loadAll(accountId);
+  }
+
   forget(accountId: string): void {
-    this.#names.delete(accountId);
+    this.#sources.delete(accountId);
+    this.#listeners.delete(accountId);
   }
 
   async person(accountId: string, address: Address, name?: string | null): Promise<Person> {
@@ -82,78 +126,116 @@ export class Directory {
   }
 
   async groupName(accountId: string, groupAddress: string): Promise<string> {
-    const { groups } = await this.#load(accountId, minute, (names) =>
-      names.groups.some(({ id }) => id === groupAddress)
-    );
-    return groups.find(({ id }) => id === groupAddress)?.name || unnamed;
+    const { groups } = this.#of(accountId);
+    const find = () => groups.latest?.find(({ id }) => id === groupAddress);
+    await this.#refresh(groups, find() ? hour : minute, patienceForNames);
+    return find()?.name || unnamedGroup;
   }
 
   async groupAddresses(accountId: string): Promise<string[]> {
-    const { groups } = await this.#load(accountId, hour);
-    return groups.map(({ id }) => id);
+    const { groups } = this.#of(accountId);
+    await this.#refresh(groups, hour, patienceForNames);
+    return (groups.latest ?? []).map(({ id }) => id);
   }
 
-  /** Everyone the user can write to. Always up to date, because it is asked for rarely. */
-  async contacts(accountId: string): Promise<Contact[]> {
-    const [contacts, groups] = await Promise.all([
-      this.#fetchContacts(accountId, false),
-      this.#fetchGroups(accountId)
+  /** Everyone the user can write to, as far as known. */
+  async contacts(accountId: string): Promise<ContactList> {
+    const { contacts, groups } = this.#of(accountId);
+    // The groups may fail: a list with only people is still useful.
+    await Promise.all([
+      contacts.refresh(minute, patienceForContacts),
+      this.#refresh(groups, minute, patienceForContacts)
     ]);
-    const people = contacts.flatMap((contact) => toContact(contact, accountId));
-    const joined = groups.filter(({ blocked, member }) => !blocked && member !== false);
-    return [
-      { kind: 'direct', address: accountId, title: noteToSelf },
-      ...people,
-      ...joined.map(toGroup)
-    ];
+    const people = (contacts.latest ?? []).flatMap((contact) => toContact(contact, accountId));
+    const joined = (groups.latest ?? []).filter(
+      ({ blocked, member }) => !blocked && member !== false
+    );
+    const self: Contact = { kind: 'direct', address: accountId, title: noteToSelf };
+    return {
+      contacts: [self, ...people, ...joined.map(toGroup)],
+      isComplete: !contacts.isLoading && !groups.isLoading
+    };
+  }
+
+  async #loadAll(accountId: string): Promise<void> {
+    const { contacts, names, groups } = this.#of(accountId);
+    // In turn, because each of these can lead to many questions to Signal.
+    for (const source of [contacts, groups, names]) {
+      await this.#refresh(source, hour, longTimeout);
+    }
   }
 
   async #findName(accountId: string, key: string): Promise<string> {
     if (key === accountId) return noteToSelf;
-    const { people } = await this.#load(accountId, minute, (names) => names.people.has(key));
-    return people.get(key) ?? (key.startsWith('+') ? key : unknown);
+    const { contacts, names } = this.#of(accountId);
+    await this.#refresh(contacts, hour, patienceForNames);
+    const contact = contacts.latest?.find((one) => isAddressOf(one, key));
+    if (contact) return nameOf(contact);
+    await this.#refresh(names, names.latest?.has(key) ? hour : minute, patienceForNames);
+    return names.latest?.get(key) ?? (key.startsWith('+') ? key : unknownContact);
   }
 
-  /** Asks again after an hour, or sooner when what is needed was not there. */
-  async #load(
-    accountId: string,
-    shortest: number,
-    isEnough: (names: Names) => boolean = () => true
-  ): Promise<Names> {
-    const known = await this.#names.get(accountId);
-    const age = Date.now() - (known?.loadedAt ?? 0);
-    if (known && age < (isEnough(known) ? hour : shortest)) return known;
-    const loading = this.#fetchNames(accountId);
-    this.#names.set(accountId, loading);
-    return loading;
+  #of(accountId: string): Sources {
+    const known = this.#sources.get(accountId);
+    if (known) return known;
+    const sources: Sources = {
+      contacts: new SlowSource(() => this.#loadPeople(accountId, false)),
+      names: new SlowSource(async () => namesByAddress(await this.#loadPeople(accountId, true))),
+      groups: new SlowSource(() => this.#loadGroups(accountId)),
+      reported: new Map()
+    };
+    this.#sources.set(accountId, sources);
+    return sources;
   }
 
-  /** A message without the right name is better than no message, so failures are not fatal. */
-  async #fetchNames(accountId: string): Promise<Names> {
+  async #loadPeople(accountId: string, isEveryone: boolean): Promise<ApiContact[]> {
+    const people = await this.#fetchContacts(accountId, isEveryone);
+    const contacts = people.flatMap((contact) => toContact(contact, accountId));
+    this.#report(accountId, contacts);
+    return people;
+  }
+
+  async #loadGroups(accountId: string): Promise<ApiGroup[]> {
+    const groups = await this.#fetchGroups(accountId);
+    this.#report(accountId, groups.map(toGroup));
+    return groups;
+  }
+
+  /** Passes on only what is new, because every name leads to work for the database. */
+  #report(accountId: string, contacts: readonly Contact[]): void {
+    const { reported } = this.#of(accountId);
+    const news = contacts.filter(
+      (contact) => hasName(contact) && reported.get(contact.address) !== contact.title
+    );
+    for (const { address, title } of news) reported.set(address, title);
+    if (news.length > 0) this.#listeners.get(accountId)?.(news);
+  }
+
+  /** Continues with what is known already when something goes wrong. */
+  async #refresh(source: SlowSource<unknown>, maximumAge: number, patience: number) {
     try {
-      const people = namesByAddress(await this.#fetchContacts(accountId, true));
-      const groups = await this.#fetchGroups(accountId);
-      return { loadedAt: Date.now(), people, groups };
+      await source.refresh(maximumAge, patience);
     } catch (error) {
       log('signal_unavailable', describeError(error));
-      return { loadedAt: Date.now(), people: new Map(), groups: [] };
     }
   }
 
   #fetchContacts(accountId: string, isEveryone: boolean): Promise<ApiContact[]> {
     const query = { all_recipients: String(isEveryone) };
     const path = ['v1', 'contacts', accountId];
-    return this.#api.read({ method: 'GET', path, query }, z.array(contactSchema));
+    const request = { method: 'GET', path, query, timeout: longTimeout } as const;
+    return this.#api.read(request, z.array(contactSchema));
   }
 
   #fetchGroups(accountId: string): Promise<ApiGroup[]> {
     const path = ['v1', 'groups', accountId];
-    return this.#api.read({ method: 'GET', path }, z.array(groupSchema));
+    const request = { method: 'GET', path, timeout: longTimeout } as const;
+    return this.#api.read(request, z.array(groupSchema));
   }
 }
 
 function toGroup({ id, name }: ApiGroup): Contact {
-  return { kind: 'group', address: id, title: name || unnamed };
+  return { kind: 'group', address: id, title: name || unnamedGroup };
 }
 
 function toContact(contact: ApiContact, accountId: string): Contact[] {

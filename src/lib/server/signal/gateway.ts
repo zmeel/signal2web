@@ -12,7 +12,7 @@ export interface SignalGateway {
   /** Tells the user's other devices, and the authors if the user allows that in Signal. */
   confirmRead(accountId: string, messages: readonly ReadMessage[]): Promise<void>;
   /** Everyone the user can write to. */
-  listContacts(accountId: string): Promise<Contact[]>;
+  listContacts(accountId: string): Promise<ContactList>;
   /** Accepts the new encryption key of a contact. */
   acceptIdentity(accountId: string, address: string): Promise<void>;
   readAttachment(id: string): AsyncIterable<Uint8Array>;
@@ -38,13 +38,29 @@ export type IncomingEvent =
   | { readonly type: 'deletion'; readonly deletion: IncomingDeletion }
   | { readonly type: 'timer'; readonly timer: IncomingTimer }
   | { readonly type: 'read'; readonly read: ReadElsewhere }
-  | { readonly type: 'identity'; readonly person: Person };
+  | { readonly type: 'identity'; readonly person: Person }
+  /** Names that became known, or changed. */
+  | { readonly type: 'names'; readonly contacts: readonly Contact[] };
 
 /** The addresses of groups start with this, and those of people never do. */
 export const groupPrefix = 'group.';
 
 /** A person or group, whether or not there is a chat with them here. */
 export type Contact = Omit<ChatDetails, 'chatId'>;
+
+/** Names for people and groups as long as Signal has not told the real one. */
+export const unknownContact = 'Unknown contact';
+export const unnamedGroup = 'Unnamed group';
+
+export function hasName({ title, address }: Contact): boolean {
+  return ![unknownContact, unnamedGroup, address].includes(title);
+}
+
+export interface ContactList {
+  readonly contacts: readonly Contact[];
+  /** False while Signal is still collecting them, which can take minutes. */
+  readonly isComplete: boolean;
+}
 
 export interface IncomingMessage {
   readonly chat: Contact;

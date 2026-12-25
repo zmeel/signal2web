@@ -1,13 +1,13 @@
 import { findPublicKey } from '../accounts/key-wraps.ts';
 import type { AppContext } from '../app-context.ts';
 import { RequestError } from '../request-error.ts';
-import type { Contact } from '../signal/gateway.ts';
+import type { ContactList } from '../signal/gateway.ts';
 import { markActive } from './chats.ts';
 import { throughSignal } from './outgoing.ts';
 import { publish } from './publish.ts';
 import { saveChatWith } from './save-chat.ts';
 
-export function listContacts(context: AppContext, userId: string): Promise<Contact[]> {
+export function listContacts(context: AppContext, userId: string): Promise<ContactList> {
   const list = (accountId: string) => context.signal.listContacts(accountId);
   return throughSignal(context, userId, list, 'signal_unavailable');
 }
@@ -18,7 +18,7 @@ export async function startChat(
   userId: string,
   address: string
 ): Promise<string> {
-  const contacts = await listContacts(context, userId);
+  const { contacts } = await listContacts(context, userId);
   const contact = contacts.find((one) => one.address === address);
   const publicKey = findPublicKey(context.database, userId);
   if (!contact || !publicKey) throw new RequestError('not_found');

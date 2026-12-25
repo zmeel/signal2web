@@ -5,9 +5,10 @@ import { readChat, receiveRead } from '../../src/lib/server/messaging/read.ts';
 import { receiveEdit } from '../../src/lib/server/messaging/receive-edit.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import { receiveDeletion } from '../../src/lib/server/messaging/remote-deletion.ts';
+import { receiveNames } from '../../src/lib/server/messaging/save-chat.ts';
 import { sendMessage } from '../../src/lib/server/messaging/send-message.ts';
 import { listContacts, startChat } from '../../src/lib/server/messaging/start-chat.ts';
-import { SignalApiError } from '../../src/lib/server/signal/rest/api-client.ts';
+import { SignalApiError } from '../../src/lib/server/signal/signal-api-error.ts';
 import { queryAll } from '../../src/lib/server/storage/database.ts';
 import { addLinkedUser, createTestApp, type LinkedUser } from './support/app.ts';
 import { gatewayWithFiles, incoming } from './support/incoming.ts';
@@ -114,10 +115,23 @@ test('a message refused because of a new safety number points it out', async () 
   expect(await onlyChat(context, alice)).toMatchObject({ hasNewIdentity: true });
 });
 
+test('a name that becomes known later replaces the placeholder, but never the reverse', async () => {
+  const { context, alice, bob } = await setUp();
+  const unknown = { kind: 'direct', address: mira, title: 'Unknown contact' } as const;
+  await receiveMessage(context, alice.id, incoming({ chat: unknown }));
+  const known = { ...unknown, title: 'Mira' };
+  const names = [known, { ...known, address: 'joost', title: 'Joost' }];
+  for (const { id } of [alice, bob]) receiveNames(context, id, names);
+  expect(await onlyChat(context, alice)).toMatchObject({ title: 'Mira', unread: 1 });
+  expect((await readBack(context, bob)).chats).toEqual([]);
+  await receiveMessage(context, alice.id, incoming({ chat: unknown }));
+  expect(await onlyChat(context, alice)).toMatchObject({ title: 'Mira', unread: 2 });
+});
+
 test('a chat can only be started with a contact of the user', async () => {
   const { context, signal, alice } = await setUp();
   const contact = { kind: 'direct', address: mira, title: 'Mira' } as const;
-  signal.listContacts.mockResolvedValue([contact]);
+  signal.listContacts.mockResolvedValue({ contacts: [contact], isComplete: true });
   await expect(startChat(context, alice.id, 'stranger')).rejects.toThrow('not_found');
   const chatId = await startChat(context, alice.id, mira);
   expect(await startChat(context, alice.id, mira)).toBe(chatId);

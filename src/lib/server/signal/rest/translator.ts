@@ -57,8 +57,8 @@ export class Translator {
     readMessages,
     type
   }: NonNullable<NonNullable<Payload['envelope']>['syncMessage']>): Promise<IncomingEvent[]> {
-    // The contacts or groups have changed, so names have to be asked for again.
-    if (type) this.#directory.forget(this.#accountId);
+    // The contacts or groups have changed.
+    if (type) this.#directory.reload(this.#accountId);
     if (sentMessage) return this.#fromSentMessage(sentMessage);
     const groups = readMessages ? await this.#directory.groupAddresses(this.#accountId) : [];
     return (readMessages ?? []).flatMap(({ senderUuid, senderNumber, timestamp: sentAt }) => {

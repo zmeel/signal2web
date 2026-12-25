@@ -1,6 +1,7 @@
 import type { ErrorCode } from '#lib/server/request-error.ts';
 
-export type ApiErrorCode = ErrorCode | 'unavailable';
+/** "unexpected" is an answer that this app did not write, such as an error page of a proxy. */
+export type ApiErrorCode = ErrorCode | 'unavailable' | 'unexpected';
 
 export class ApiError extends Error {
   override readonly name = 'ApiError';
@@ -37,5 +38,6 @@ async function request<Result>(path: string, init: RequestInit): Promise<Result>
   const response = await fetch(path, init).catch(() => undefined);
   const result: unknown = await response?.json().catch(() => undefined);
   if (response?.ok) return result as Result;
-  throw new ApiError((result as { code?: ErrorCode } | undefined)?.code ?? 'unavailable');
+  const { code = 'unexpected' } = (result ?? {}) as { code?: ErrorCode };
+  throw new ApiError(response ? code : 'unavailable');
 }

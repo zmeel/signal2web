@@ -2,7 +2,7 @@ import { endpointWithoutInput, requireSession } from '#lib/server/http/endpoint.
 import { listContacts } from '#lib/server/messaging/start-chat.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = endpointWithoutInput(async (event) => {
+export const GET: RequestHandler = endpointWithoutInput((event) => {
   const { user } = requireSession(event);
-  return { contacts: await listContacts(event.locals.context, user.id) };
+  return listContacts(event.locals.context, user.id);
 });

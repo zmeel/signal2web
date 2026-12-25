@@ -25,6 +25,7 @@ const messages: Record<ApiErrorCode, string> = {
   send_failed: 'Signal did not accept this. Try again later.',
   signal_unavailable: 'Signal cannot be reached right now. Try again later.',
   too_many_requests: 'Too many attempts. Wait a few minutes and try again.',
+  unexpected: 'The server could not do this. Try again later.',
   unavailable: 'The server cannot be reached. Check your connection and try again.'
 };
 

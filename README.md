@@ -150,6 +150,8 @@ Every user links their own account, on the page with their chats:
 
 One person at a time can link. If someone just stopped halfway, wait a few minutes.
 
+- **Unknown contact?** Right after linking, collecting all names from Signal can take a few
+  minutes. They appear by themselves.
 - **No new messages?** If the device is gone from your phone's list, choose **Link again**
   in the settings. Your stored messages stay. Signal removes linked devices that have
   not been used for about a month, for example because the server was off.

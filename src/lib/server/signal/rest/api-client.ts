@@ -1,19 +1,7 @@
 import { ReadableStream } from 'node:stream/web';
 import type { z } from 'zod';
 import { minute, second } from '../../security/durations.ts';
-
-export type ApiFailure = 'unavailable' | 'untrusted_identity' | 'missing' | 'refused';
-
-/** The service's own explanation is left out: it can contain phone numbers. */
-export class SignalApiError extends Error {
-  readonly reason: ApiFailure;
-
-  constructor(reason: ApiFailure) {
-    super(reason);
-    this.name = 'SignalApiError';
-    this.reason = reason;
-  }
-}
+import { SignalApiError } from '../signal-api-error.ts';
 
 export interface ApiRequest {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -66,7 +54,7 @@ export class ApiClient {
     const content = body && { headers, ...encodeBody(body) };
     const request = fetch(this.url(path, query), { method, signal, ...content });
     const response = await request.catch(() => {
-      throw new SignalApiError('unavailable');
+      throw new SignalApiError(signal.aborted ? 'timeout' : 'unavailable');
     });
     if (!response.ok) throw await toError(response);
     return response;

@@ -7,7 +7,7 @@ import {
   type DemoMessage
 } from './demo-messages.ts';
 import type {
-  Contact,
+  ContactList,
   IncomingAttachment,
   IncomingEvent,
   IncomingMessage,
@@ -92,8 +92,8 @@ export class DemoGateway implements SignalGateway {
 
   async deleteLeftovers(): Promise<void> {}
 
-  async listContacts(): Promise<Contact[]> {
-    return listDemoContacts();
+  async listContacts(): Promise<ContactList> {
+    return { contacts: listDemoContacts(), isComplete: true };
   }
 
   async *readAttachment(id: string): AsyncGenerator<Uint8Array> {
