@@ -8,7 +8,8 @@ export const PATCH: RequestHandler = endpoint(userChange, (event, { isDisabled }
   changeUserDisabled(event.locals.context.database, event.params.id, isDisabled, by);
 });
 
-export const DELETE: RequestHandler = endpointWithoutInput((event) => {
+export const DELETE: RequestHandler = endpointWithoutInput(async (event) => {
   const by = adminAudit(event);
   removeUser(event.locals.context.database, event.params.id, by);
+  await event.locals.connections.unlink(event.params.id);
 });

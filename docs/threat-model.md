@@ -43,14 +43,14 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | Bypassing the reverse proxy         | The app authenticates every request itself; the port binds to loopback by default | 0, 1  |
 | Forged proxy headers                | Forwarded headers are ignored unless the direct peer is a configured proxy        | 1     |
 | Cross-site scripting                | Strict nonce-based CSP, Trusted Types, no raw HTML rendering                      | 0     |
-| Cross-site request forgery          | Origin checks, `SameSite=Strict` cookies, origin check on WebSocket upgrades      | 1, 2  |
+| Cross-site request forgery          | Origin checks, `SameSite=Strict` cookies                                          | 1     |
 
 ### Another user of the same installation
 
 | Threat                                         | Control                                                                                                                                 | Phase |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | Reading another user's chats by changing an ID | Ownership is part of every query; other users' IDs answer "not found"                                                                   | 2     |
-| Receiving another user's live events           | WebSocket events are routed by the session's user, never by client input                                                                | 2     |
+| Receiving another user's live events           | Events are routed by the session's user, never by client input. The session is checked again before every event                         | 2     |
 | Fetching another user's attachment             | signal-api keeps all attachments in one folder without owners, so the app records ownership, encrypts the file and deletes the original | 2, 5  |
 | Ending up with another user's Signal account   | One linking attempt at a time, confirmed with a code sent to the account's own "Note to Self"                                           | 5     |
 
@@ -73,10 +73,10 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 
 ### An app administrator (no access to the server itself)
 
-| Threat                                  | Control                                                                                                                   | Phase |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                      | 1, 2  |
-| Taking over an account through recovery | An admin reset destroys the wrapped keys and unlinks Signal, so it gives access to neither history nor the Signal account | 1, 5  |
+| Threat                                  | Control                                                                                                                                      | Phase   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Reading messages in the app             | No admin function returns user content, and the server has no key for stored content                                                         | 1, 2    |
+| Taking over an account through recovery | An admin reset deletes the wrapped keys and stored messages and unlinks Signal, so it gives access to neither history nor the Signal account | 1, 2, 5 |
 
 ### The server administrator (root on the host)
 
@@ -124,6 +124,9 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - A stolen, unlocked browser gives access to what its user can see until the page
   is closed or the session is revoked. Adding or replacing credentials still
   needs the passkey.
+- The server seals messages with the user's public key, but cannot sign them. Someone
+  who can write to the database could add invented messages. They still cannot read
+  or change existing ones, and the browser notices if records are swapped.
 - Rate limits and pending passkey requests live in memory and reset on restart.
 
 ## Out of scope
@@ -131,6 +134,15 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - A compromised browser, operating system or phone of the user.
 - Weaknesses in Signal itself or in signal-cli.
 - Voice and video calls, which are not supported.
+
+## Choices worth explaining
+
+- **Live updates use server-sent events, not WebSockets.** Updates only travel from
+  server to browser. Server-sent events are ordinary requests, so they pass through
+  the same session check and rate limits as everything else.
+- **Fingerprints instead of addresses.** The server must recognise a chat it has seen
+  before. It stores a keyed hash for that, which includes the user, so the database
+  does not show that two users know the same person.
 
 ## Rules that follow from this
 

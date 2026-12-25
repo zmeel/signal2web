@@ -18,7 +18,9 @@ const descriptions: Record<AuditEvent, string> = {
   passkey_added: 'Passkey added',
   passkey_removed: 'Passkey removed',
   recovery_code_replaced: 'Recovery code replaced',
-  passphrase_changed: 'Passphrase changed'
+  passphrase_changed: 'Passphrase changed',
+  signal_linked: 'Signal account linked',
+  signal_unlinked: 'Signal account unlinked'
 };
 
 export function describeEvent(event: AuditEvent): string {

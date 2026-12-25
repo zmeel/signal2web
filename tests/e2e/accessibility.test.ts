@@ -22,6 +22,9 @@ for (const path of ['/login', '/recover', '/does-not-exist']) {
 
 test('pages after sign-in have no detectable accessibility problems', async ({ page }) => {
   await enrol(page, createInviteOnServer('admin'));
+  await page.getByRole('button', { name: 'Add demo chats' }).click();
+  await page.getByRole('button', { name: 'Weekend hikers' }).click();
+  await expect(page.getByText('Here is the packing list.')).toBeVisible();
   await expectAccessible(page);
   for (const name of ['Settings', 'Users']) {
     await page.getByRole('link', { name }).click();

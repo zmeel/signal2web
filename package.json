@@ -11,12 +11,13 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "ORIGIN=http://localhost:5173 DATA_DIR=app-data vite dev",
+    "dev": "ORIGIN=http://localhost:5173 DATA_DIR=app-data MASTER_KEY_FILE=secrets/master.key vite dev",
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:e2e:server": "node tests/e2e/start-server.ts --build",
     "test:e2e": "playwright test"
   },
   "dependencies": {

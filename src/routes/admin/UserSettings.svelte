@@ -58,7 +58,7 @@
               label="Reset"
               itemName={user.name}
               question="Reset {user.name}?"
-              consequence="Only do this if they lost both their passkeys and recovery code. Their stored messages can never be read again."
+              consequence="Only do this if they lost both their passkeys and recovery code. Their messages stored here are permanently deleted."
               onconfirm={() => reset(user)}
             />
             <ConfirmButton

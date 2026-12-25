@@ -1,0 +1,16 @@
+import { recordAudit } from '#lib/server/accounts/audit-log.ts';
+import { endpointWithoutInput, ownAudit, requireSession } from '#lib/server/http/endpoint.ts';
+import { findSignalAccount } from '#lib/server/messaging/signal-accounts.ts';
+import { RequestError } from '#lib/server/request-error.ts';
+import type { RequestHandler } from './$types';
+
+/** Links an invented Signal account that comes with a few chats. */
+export const POST: RequestHandler = endpointWithoutInput((event) => {
+  const { user } = requireSession(event);
+  const { database, masterKey, demo } = event.locals.context;
+  if (findSignalAccount(database, masterKey, user.id)) throw new RequestError('already_linked');
+  const number = demo.createNumber();
+  event.locals.connections.link({ userId: user.id, number });
+  recordAudit(database, 'signal_linked', ownAudit(event, user.id));
+  demo.deliverHistory(number);
+});

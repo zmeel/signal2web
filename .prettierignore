@@ -2,4 +2,5 @@ package-lock.json
 build/
 .svelte-kit/
 test-results/
+.e2e/
 playwright-report/

@@ -33,8 +33,7 @@ jobs:
         with: { node-version: 26.15.1, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: docker compose -f compose.yaml -f tests/e2e/compose.yaml up --build --wait
-        env: { ORIGIN: http://localhost:4173 }
+      - run: npm run test:e2e:server
       - run: npm run test:e2e
 
   image:

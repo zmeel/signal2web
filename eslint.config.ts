@@ -4,7 +4,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['build/', '.svelte-kit/', 'test-results/', 'playwright-report/'] },
+  { ignores: ['build/', '.svelte-kit/', 'test-results/', '.e2e/', 'playwright-report/'] },
   // Rules cannot be switched off from inside a source file.
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,

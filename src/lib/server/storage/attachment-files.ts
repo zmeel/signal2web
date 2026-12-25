@@ -1,0 +1,59 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
+const safeId = /^[\w-]{22}$/;
+
+/** Keeps encrypted attachments on disk, in one folder per user. */
+export class AttachmentFiles {
+  readonly #root: string;
+
+  constructor(dataDirectory: string) {
+    this.#root = join(dataDirectory, 'attachments');
+  }
+
+  async write(userId: string, id: string, content: AsyncIterable<Uint8Array>): Promise<void> {
+    await mkdir(this.#path(userId), { recursive: true });
+    // "wx" refuses to overwrite, so two attachments can never share a file.
+    const file = createWriteStream(this.#path(userId, id), { flags: 'wx' });
+    await pipeline(Readable.from(content), file);
+  }
+
+  read(userId: string, id: string): ReadableStream<Uint8Array> {
+    const stream = createReadStream(this.#path(userId, id));
+    return Readable.toWeb(stream) as ReadableStream<Uint8Array>;
+  }
+
+  async sizeOf(userId: string, id: string): Promise<number | undefined> {
+    const details = await stat(this.#path(userId, id)).catch(() => undefined);
+    return details?.size;
+  }
+
+  async delete(userId: string, id: string): Promise<void> {
+    await rm(this.#path(userId, id), { force: true });
+  }
+
+  async deleteAll(userId: string): Promise<void> {
+    await rm(this.#path(userId), { recursive: true, force: true });
+  }
+
+  async list(): Promise<{ userId: string; id: string; createdAt: number }[]> {
+    const options = { recursive: true, withFileTypes: true } as const;
+    const entries = await readdir(this.#root, options).catch(() => []);
+    const files = entries.filter((entry) => entry.isFile());
+    return Promise.all(
+      files.map(async ({ parentPath, name }) => {
+        const { mtimeMs } = await stat(join(parentPath, name));
+        return { userId: parentPath.slice(this.#root.length + 1), id: name, createdAt: mtimeMs };
+      })
+    );
+  }
+
+  /** IDs always come from our own database; this check is a second line of defence. */
+  #path(...ids: string[]): string {
+    if (!ids.every((id) => safeId.test(id))) throw new Error('Unexpected attachment path');
+    return join(this.#root, ...ids);
+  }
+}

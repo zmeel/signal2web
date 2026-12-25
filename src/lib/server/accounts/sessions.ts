@@ -72,6 +72,15 @@ function touchSession(database: Database, id: string, now: number): void {
   execute(database, 'UPDATE sessions SET last_seen_at = ? WHERE id = ?', now, id);
 }
 
+/** For connections that stay open: tells whether the session has been ended meanwhile. */
+export function isSessionActive(database: Database, id: string): boolean {
+  const sql = `SELECT 1 FROM sessions JOIN users ON users.id = user_id
+               WHERE sessions.id = ? AND is_disabled = 0
+                 AND sessions.created_at > ? AND last_seen_at > ?`;
+  const limits = [Date.now() - sessionLifetime, Date.now() - idleLifetime];
+  return queryOne(database, sql, id, ...limits) !== undefined;
+}
+
 /** Sensitive changes need a fresh passkey check, so an unattended browser is not enough. */
 export function isRecentlyAuthenticated(session: Session): boolean {
   return session.authenticatedAt > Date.now() - recentSignIn;

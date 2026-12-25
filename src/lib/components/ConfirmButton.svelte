@@ -16,17 +16,18 @@
 
   const id = $props.id();
   const task = new Task();
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement | null>(null);
 
   async function confirm() {
-    if (await task.run(onconfirm)) dialog.close();
+    // The confirmed action may have removed this button, and the dialog with it.
+    if (await task.run(onconfirm)) dialog?.close();
   }
 </script>
 
 <button
   class="danger"
   aria-label={itemName ? `${label}: ${itemName}` : undefined}
-  onclick={() => dialog.showModal()}
+  onclick={() => dialog?.showModal()}
 >
   {label}
 </button>
@@ -37,7 +38,7 @@
     <p id="{id}-consequence">{consequence}</p>
     <FailureMessage message={task.failure} />
     <div class="row">
-      <button onclick={() => dialog.close()}>Cancel</button>
+      <button onclick={() => dialog?.close()}>Cancel</button>
       <button class="danger" disabled={task.isRunning} onclick={confirm}>{label}</button>
     </div>
   </div>

@@ -22,7 +22,9 @@ export type AuditEvent =
   | 'passkey_added'
   | 'passkey_removed'
   | 'recovery_code_replaced'
-  | 'passphrase_changed';
+  | 'passphrase_changed'
+  | 'signal_linked'
+  | 'signal_unlinked';
 
 export interface AuditDetails {
   /** Who did it; absent when unknown, or when done on the server's command line. */

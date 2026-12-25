@@ -1,3 +1,4 @@
+import { deleteSignalAccount } from '../messaging/signal-accounts.ts';
 import { inTransaction, type Database } from '../storage/database.ts';
 import { RequestError } from '../request-error.ts';
 import { recordAudit, type AuditDetails } from './audit-log.ts';
@@ -20,12 +21,14 @@ export function inviteUser(database: Database, isAdmin: boolean, by: AuditDetail
 }
 
 /**
- * Removes every credential and returns an invite to enrol again. The old private key
+ * Removes every credential and all stored messages, and returns an invite to enrol again. The old private key
  * is gone afterwards, so an administrator gains no access to stored history.
  */
 export function resetUser(database: Database, userId: string, by: AuditDetails): string {
   return inTransaction(database, () => {
     requireOtherUser(database, userId, by);
+    // Sealed to the old key, so nobody could ever open these messages again.
+    deleteSignalAccount(database, userId);
     removeCredentials(database, userId);
     recordAudit(database, 'account_reset', { ...by, subjectId: userId });
     return createResetInvite(database, userId);

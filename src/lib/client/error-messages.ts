@@ -13,6 +13,7 @@ const messages: Record<ApiErrorCode, string> = {
   name_taken: 'Someone else already uses that name. Choose another one.',
   last_passkey: 'This is your only passkey. Add another one before removing it.',
   own_account: 'You cannot do this to your own account.',
+  already_linked: 'A Signal account is already linked.',
   too_many_requests: 'Too many attempts. Wait a few minutes and try again.',
   unavailable: 'The server cannot be reached. Check your connection and try again.'
 };

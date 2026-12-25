@@ -10,7 +10,8 @@ interface LogFields {
   route?: string;
 }
 
-export type LogEvent = 'started' | 'request_failed';
+export type LogEvent =
+  'started' | 'request_failed' | 'message_failed' | 'attachment_failed' | 'housekeeping_failed';
 
 export function log(event: LogEvent, fields: LogFields = {}): void {
   const entry = { time: new Date().toISOString(), event, ...fields };

@@ -1,0 +1,5 @@
+/** Attachments are encrypted in chunks, so large files never have to fit in memory. */
+export const chunkSize = 64 * 1024;
+/** Extra bytes that libsodium's secretstream adds to every chunk. */
+export const chunkOverhead = 17;
+export const headerSize = 24;

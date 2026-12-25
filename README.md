@@ -8,13 +8,14 @@ their own Signal account.
 
 ## Status
 
-Under construction. Accounts work, but **there are no messages yet.**
+Under construction. Accounts and encrypted storage work, but **only with invented
+demo messages.** Real Signal accounts cannot be linked yet.
 
 | Phase | Result                                               | State   |
 | ----- | ---------------------------------------------------- | ------- |
 | 0     | Threat model, project skeleton, automated checks     | Done    |
 | 1     | Passkeys, invites, recovery, sessions                | Done    |
-| 2     | Encrypted storage and user isolation, on fake data   | Planned |
+| 2     | Encrypted storage and user isolation, on fake data   | Done    |
 | 3     | Chat interface, on fake data                         | Planned |
 | 4     | Archive, deletion, disappearing messages             | Planned |
 | 5     | Linking real Signal accounts                         | Planned |
@@ -43,19 +44,31 @@ Starting Docker with `sudo` is fine. The app inside the container still runs as 
 ordinary user (ID 10001), and refuses to start as root. Do not add your own
 account to a `docker` group to avoid `sudo`: that group amounts to root access.
 
-Create the data folder and give it to the app's user. There is no need to create
-that user on the machine itself.
+Create the folders:
 
 ```bash
-sudo mkdir -p app-data
+sudo mkdir -p app-data secrets
+```
+
+Create the master key. This command refuses to replace a key that already exists:
+
+```bash
+sudo sh -c 'set -C; openssl rand -base64 32 > secrets/master.key'
+```
+
+Give both to the app's user, and to nobody else. There is no need to create that
+user on the machine itself.
+
+```bash
+sudo chown -R 10001:10001 app-data secrets
 ```
 
 ```bash
-sudo chown 10001:10001 app-data
+sudo chmod 700 app-data secrets
 ```
 
 ```bash
-sudo chmod 700 app-data
+sudo chmod 400 secrets/master.key
 ```
 
 Create your settings, then edit `.env`. `ORIGIN` must be the exact HTTPS address
@@ -82,13 +95,25 @@ The app listens only on the machine itself, at `http://127.0.0.1:3000`. Put an
 HTTPS reverse proxy of your choice in front of it. The proxy must pass on the
 `Origin` header, and must not cache or modify responses.
 
+### The master key
+
+`secrets/master.key` encrypts data that the server itself needs, such as phone
+numbers. It cannot open messages; only each user can do that. The app does not
+start without the key that belongs to its database, so keep a copy. Store that copy
+**apart from backups of `app-data`**: together they reveal the phone numbers.
+
+### Upgrading from phase 1
+
+The master key is new in phase 2. Before starting the new version, create the
+`secrets` folder and the key with the commands above. Existing accounts are kept.
+
 ### Losing access
 
-| Lost                           | What to do                                             | Stored messages        |
-| ------------------------------ | ------------------------------------------------------ | ---------------------- |
-| A passkey                      | Sign in with another passkey, or use the recovery code | Kept                   |
-| Passkeys and recovery code     | An administrator resets the account                    | **Lost**               |
-| Access for every administrator | Run the command below on the server                    | **Lost** for that user |
+| Lost                           | What to do                                             | Stored messages           |
+| ------------------------------ | ------------------------------------------------------ | ------------------------- |
+| A passkey                      | Sign in with another passkey, or use the recovery code | Kept                      |
+| Passkeys and recovery code     | An administrator resets the account                    | **Deleted**               |
+| Access for every administrator | Run the command below on the server                    | **Deleted** for that user |
 
 ```bash
 sudo docker compose exec app node src/cli/create-invite.ts reset "User name"
@@ -98,19 +123,19 @@ sudo docker compose exec app node src/cli/create-invite.ts reset "User name"
 
 Requires Node.js 26.
 
-| Command            | Purpose                                       |
-| ------------------ | --------------------------------------------- |
-| `npm ci`           | Install the exact dependencies                |
-| `npm run dev`      | Start a development server                    |
-| `npm run check`    | Type checks                                   |
-| `npm run lint`     | Formatting and code rules                     |
-| `npm test`         | Unit tests                                    |
-| `npm run test:e2e` | Browser tests; start the test container first |
+| Command            | Purpose                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `npm ci`           | Install the exact dependencies                                        |
+| `npm run dev`      | Start a development server; needs `app-data` and `secrets/master.key` |
+| `npm run check`    | Type checks                                                           |
+| `npm run lint`     | Formatting and code rules                                             |
+| `npm test`         | Unit tests                                                            |
+| `npm run test:e2e` | Browser tests; start the test container first                         |
 
 The browser tests run against the real container, with throw-away data:
 
 ```bash
-ORIGIN=http://localhost:4173 docker compose -f compose.yaml -f tests/e2e/compose.yaml up --build --wait
+npm run test:e2e:server
 ```
 
 Functions have at most 20 lines. ESLint enforces this, and it cannot be switched

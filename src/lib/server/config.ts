@@ -31,6 +31,8 @@ const configSchema = z.object({
       'must be an https origin without a path, like https://chat.example.com'
     ),
   DATA_DIR: z.string().min(1).default('/data'),
+  MASTER_KEY_FILE: z.string().min(1).default('/run/secrets/master_key'),
+  STORAGE_PER_USER_GB: z.coerce.number().positive().max(10_000).default(20),
   TRUSTED_PROXIES: z
     .string()
     .default('')
@@ -40,12 +42,25 @@ const configSchema = z.object({
 export interface Config {
   readonly origin: string;
   readonly dataDirectory: string;
+  readonly masterKeyFile: string;
+  /** Maximum size of all attachments of one user together, in bytes. */
+  readonly storagePerUser: number;
   readonly trustedProxies: TrustedProxies;
 }
 
 function rejectUnsafeProxySettings(environment: Environment): void {
   const found = unsafeProxySettings.filter((name) => environment[name]);
   if (found.length > 0) throw new Error(`Remove unsupported settings: ${found.join(', ')}`);
+}
+
+function toConfig(settings: z.infer<typeof configSchema>): Config {
+  return {
+    origin: settings.ORIGIN,
+    dataDirectory: settings.DATA_DIR,
+    masterKeyFile: settings.MASTER_KEY_FILE,
+    storagePerUser: settings.STORAGE_PER_USER_GB * 1024 ** 3,
+    trustedProxies: new TrustedProxies(settings.TRUSTED_PROXIES)
+  };
 }
 
 /** Error messages name the setting but never repeat its value, which may be private. */
@@ -58,6 +73,5 @@ export function loadConfig(environment: Environment): Config {
     );
     throw new Error(`Invalid configuration. ${problems.join('; ')}`);
   }
-  const { ORIGIN: origin, DATA_DIR: dataDirectory, TRUSTED_PROXIES } = result.data;
-  return { origin, dataDirectory, trustedProxies: new TrustedProxies(TRUSTED_PROXIES) };
+  return toConfig(result.data);
 }

@@ -10,6 +10,7 @@ const statusByCode = {
   name_taken: 409,
   last_passkey: 409,
   own_account: 409,
+  already_linked: 409,
   too_many_requests: 429
 } as const;
 

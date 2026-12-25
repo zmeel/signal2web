@@ -92,3 +92,13 @@ export const signIn = z.object({ authentication });
 export const passkeyAddition = z.object(newPasskey);
 export const newInvite = z.object({ isAdmin: z.boolean() });
 export const userChange = z.object({ isDisabled: z.boolean() });
+
+/** Written as "<time>.<message ID>", exactly as an earlier page returned it. */
+export const pagePosition = z
+  .string()
+  .regex(/^\d{1,16}\.[\w-]{22}$/)
+  .transform((text) => {
+    const [sentAt = '', id = ''] = text.split('.');
+    return { sentAt: Number(sentAt), id };
+  })
+  .optional();

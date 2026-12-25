@@ -3,21 +3,26 @@ import { dev } from '$app/env';
 import { createAppContext, type AppContext } from '#lib/server/app-context.ts';
 import { guardRequest } from '#lib/server/http/request-guard.ts';
 import { applySecurityHeaders } from '#lib/server/http/security-headers.ts';
+import { SignalConnections } from '#lib/server/messaging/signal-connections.ts';
 import { describeError, log } from '#lib/server/logger.ts';
 import { refuseRoot } from '#lib/server/security/process-user.ts';
 import { createId } from '#lib/server/security/tokens.ts';
 import { scheduleHousekeeping } from '#lib/server/storage/housekeeping.ts';
 
 let context: AppContext;
+let connections: SignalConnections;
 
 export const init: ServerInit = () => {
   if (!dev) refuseRoot(process.getuid?.());
   context = createAppContext(process.env);
-  scheduleHousekeeping(context.database);
+  scheduleHousekeeping(context.database, context.attachmentFiles);
+  connections = new SignalConnections(context);
+  connections.start();
   log('started');
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
+  event.locals.connections = connections;
   const refusal = await guardRequest(event, context);
   const response = refusal ?? (await resolve(event));
   applySecurityHeaders(response.headers);

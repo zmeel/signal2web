@@ -74,5 +74,54 @@ export const migrations: readonly string[] = [
     client_address TEXT
   ) STRICT;
   CREATE INDEX audit_events_by_time ON audit_events (happened_at);
+  `,
+  `
+  -- Notices a master key that does not belong to this database.
+  CREATE TABLE master_key_check (fingerprint BLOB NOT NULL) STRICT;
+
+  CREATE TABLE signal_accounts (
+    user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    encrypted_number BLOB NOT NULL,
+    -- Unique, so one Signal account can never belong to two users.
+    number_fingerprint BLOB NOT NULL UNIQUE,
+    linked_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE chats (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES signal_accounts (user_id) ON DELETE CASCADE,
+    address_fingerprint BLOB NOT NULL,
+    sealed BLOB NOT NULL,
+    last_message_at INTEGER NOT NULL,
+    UNIQUE (user_id, address_fingerprint),
+    -- Lets other tables refer to a chat together with its owner.
+    UNIQUE (id, user_id)
+  ) STRICT;
+  CREATE INDEX chats_by_activity ON chats (user_id, last_message_at DESC);
+
+  -- The owner is part of every reference below. The database itself therefore
+  -- refuses a message in somebody else's chat, even if the code has a bug.
+  CREATE TABLE messages (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    message_fingerprint BLOB NOT NULL,
+    sent_at INTEGER NOT NULL,
+    sealed BLOB NOT NULL,
+    UNIQUE (user_id, message_fingerprint),
+    UNIQUE (id, user_id),
+    FOREIGN KEY (chat_id, user_id) REFERENCES chats (id, user_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX messages_by_time ON messages (chat_id, sent_at DESC, id DESC);
+
+  CREATE TABLE attachments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    FOREIGN KEY (message_id, user_id) REFERENCES messages (id, user_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX attachments_by_user ON attachments (user_id);
+  CREATE INDEX attachments_by_message ON attachments (message_id);
   `
 ];

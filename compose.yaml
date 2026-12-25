@@ -14,6 +14,8 @@ services:
     environment:
       ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      STORAGE_PER_USER_GB: ${STORAGE_PER_USER_GB:-20}
+    secrets: [master_key]
     volumes:
       # A missing folder is an error, because Docker would create it owned by root.
       - type: bind
@@ -26,3 +28,7 @@ services:
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }
+
+secrets:
+  master_key:
+    file: ${DATA_ROOT:-.}/secrets/master.key

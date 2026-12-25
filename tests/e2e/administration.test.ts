@@ -38,7 +38,7 @@ test('a reset user can only start again without the old messages', async ({ page
   await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
   const link = await page.getByTestId('invite-link').innerText();
   await newDevice.goto(link);
-  await expect(newDevice.getByText('cannot be read any more')).toBeVisible();
+  await expect(newDevice.getByText('have been deleted')).toBeVisible();
 });
 
 test('sensitive actions ask for the passkey again after a while', async ({ page }) => {

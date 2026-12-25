@@ -3,8 +3,10 @@ import { inviteLink } from '#lib/server/accounts/invites.ts';
 import { adminAudit, endpointWithoutInput } from '#lib/server/http/endpoint.ts';
 import type { RequestHandler } from './$types';
 
-export const POST: RequestHandler = endpointWithoutInput((event) => {
+export const POST: RequestHandler = endpointWithoutInput(async (event) => {
   const by = adminAudit(event);
   const { config, database } = event.locals.context;
-  return { link: inviteLink(config.origin, resetUser(database, event.params.id, by)) };
+  const token = resetUser(database, event.params.id, by);
+  await event.locals.connections.unlink(event.params.id);
+  return { link: inviteLink(config.origin, token) };
 });

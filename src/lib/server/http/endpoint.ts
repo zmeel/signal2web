@@ -21,9 +21,11 @@ export function endpointWithoutInput<Event extends RequestEvent>(
   return (event) => respond(() => run(event));
 }
 
-async function respond(run: () => unknown): Promise<Response> {
+/** Runs a handler and turns expected refusals into error responses. */
+export async function respond(run: () => unknown): Promise<Response> {
   try {
-    return Response.json((await run()) ?? {});
+    const result = await run();
+    return result instanceof Response ? result : Response.json(result ?? {});
   } catch (error) {
     if (error instanceof RequestError) return errorResponse(error);
     throw error;

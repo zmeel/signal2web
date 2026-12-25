@@ -46,7 +46,7 @@
     {#if invite.kind === 'reset'}
       <p>
         An administrator has reset your account, {invite.name}. Messages stored before the reset
-        cannot be read any more.
+        have been deleted.
       </p>
     {/if}
     <form class="stack" onsubmit={submit}>
