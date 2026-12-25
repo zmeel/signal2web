@@ -24,6 +24,8 @@ export type AuditEvent =
   | 'recovery_code_replaced'
   | 'passphrase_changed'
   | 'signal_linked'
+  | 'signal_linked_again'
+  | 'signal_linking_failed'
   | 'signal_unlinked';
 
 export interface AuditDetails {

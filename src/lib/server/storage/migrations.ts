@@ -166,5 +166,26 @@ export const migrations: readonly string[] = [
   CREATE INDEX messages_by_expiry ON messages (expires_at) WHERE expires_at IS NOT NULL;
   CREATE INDEX archived_messages ON messages (user_id, sent_at DESC, id DESC)
     WHERE is_archived = 1;
+  `,
+  `
+  -- An account is known by Signal's permanent ID, which is not always a phone number.
+  ALTER TABLE signal_accounts RENAME COLUMN encrypted_number TO encrypted_account_id;
+  ALTER TABLE signal_accounts RENAME COLUMN number_fingerprint TO account_fingerprint;
+
+  -- The encryption key of this contact changed, and the user has not accepted that yet.
+  ALTER TABLE chats ADD COLUMN has_new_identity INTEGER NOT NULL DEFAULT 0;
+
+  -- The newest text of an edited message. The original stays sealed as it was.
+  ALTER TABLE messages ADD COLUMN sealed_edit BLOB;
+
+  -- Signal can also refer to an edited message by the time of an edit.
+  CREATE TABLE message_edits (
+    user_id TEXT NOT NULL,
+    edit_fingerprint BLOB NOT NULL,
+    message_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, edit_fingerprint),
+    FOREIGN KEY (message_id, user_id) REFERENCES messages (id, user_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX message_edits_by_message ON message_edits (message_id);
   `
 ];

@@ -12,10 +12,11 @@ interface ChatRow {
   unread: number;
   is_archived: number;
   expires_in: number | null;
+  has_new_identity: number;
 }
 
 const selectChats = `
-  SELECT id, user_id, last_message_at, sealed, is_archived, expires_in, (
+  SELECT id, user_id, last_message_at, sealed, is_archived, expires_in, has_new_identity, (
     SELECT count(*) FROM messages
     WHERE messages.chat_id = chats.id AND messages.sent_at > chats.read_until
       AND messages.is_archived = 0
@@ -27,8 +28,9 @@ function toSealedChat(database: Database, row: ChatRow): SealedChat {
   const newest = { chatId: id, isArchived: false, size: 1 };
   const [latest = null] = listMessages(database, userId, newest).messages;
   const sealed = encodeBytes(row.sealed);
-  const [isArchived, expiresIn] = [row.is_archived === 1, row.expires_in];
-  return { id, lastMessageAt, unread, isArchived, expiresIn, sealed, latest };
+  const details = { id, lastMessageAt, unread, sealed, latest, expiresIn: row.expires_in };
+  const hasNewIdentity = row.has_new_identity === 1;
+  return { ...details, isArchived: row.is_archived === 1, hasNewIdentity };
 }
 
 export function listChats(database: Database, userId: string): SealedChat[] {
@@ -107,4 +109,14 @@ export function setTimer(
 ): void {
   const sql = 'UPDATE chats SET expires_in = ? WHERE id = ? AND user_id = ?';
   execute(database, sql, expiresIn || null, id, userId);
+}
+
+export function setNewIdentity(
+  database: Database,
+  userId: string,
+  id: string,
+  hasNewIdentity: boolean
+): void {
+  const sql = 'UPDATE chats SET has_new_identity = ? WHERE id = ? AND user_id = ?';
+  execute(database, sql, hasNewIdentity ? 1 : 0, id, userId);
 }

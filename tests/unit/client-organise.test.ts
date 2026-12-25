@@ -5,7 +5,13 @@ import { canDeleteForEveryone } from '../../src/lib/client/messages/organise.ts'
 import type { Message } from '../../src/lib/client/messages/open-sealed.ts';
 
 function message(changes: Partial<Message> = {}): Message {
-  const place = { chatId: 'chat', messageId: 'id', isArchived: false, expiresIn: null };
+  const place = {
+    chatId: 'chat',
+    messageId: 'id',
+    isEdited: false,
+    isArchived: false,
+    expiresIn: null
+  };
   return { ...place, text: 'Hi', sentAt: Date.now(), attachments: [], reactions: [], ...changes };
 }
 

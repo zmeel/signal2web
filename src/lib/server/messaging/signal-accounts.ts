@@ -3,35 +3,37 @@ import type { MasterKey } from '../security/master-key.ts';
 
 export interface SignalAccount {
   readonly userId: string;
-  readonly number: string;
+  /** Signal's permanent identifier of the account, or one of the demo. */
+  readonly accountId: string;
 }
 
 interface AccountRow {
   user_id: string;
-  encrypted_number: Uint8Array;
+  encrypted_account_id: Uint8Array;
 }
 
-function numberContext(userId: string): string {
+// Both texts below say "number" because stored values are tied to them.
+function idContext(userId: string): string {
   return `signal-number/${userId}`;
 }
 
 function toAccount(masterKey: MasterKey, row: AccountRow): SignalAccount {
-  const number = masterKey.decrypt(row.encrypted_number, numberContext(row.user_id));
-  return { userId: row.user_id, number };
+  const accountId = masterKey.decrypt(row.encrypted_account_id, idContext(row.user_id));
+  return { userId: row.user_id, accountId };
 }
 
 export function insertSignalAccount(
   database: Database,
   masterKey: MasterKey,
-  { userId, number }: SignalAccount
+  { userId, accountId }: SignalAccount
 ): void {
   execute(
     database,
-    `INSERT INTO signal_accounts (user_id, encrypted_number, number_fingerprint, linked_at)
+    `INSERT INTO signal_accounts (user_id, encrypted_account_id, account_fingerprint, linked_at)
      VALUES (?, ?, ?, ?)`,
     userId,
-    masterKey.encrypt(number, numberContext(userId)),
-    masterKey.fingerprint('signal-number', number),
+    masterKey.encrypt(accountId, idContext(userId)),
+    masterKey.fingerprint('signal-number', accountId),
     Date.now()
   );
 }
@@ -41,7 +43,7 @@ export function findSignalAccount(
   masterKey: MasterKey,
   userId: string
 ): SignalAccount | undefined {
-  const sql = 'SELECT user_id, encrypted_number FROM signal_accounts WHERE user_id = ?';
+  const sql = 'SELECT user_id, encrypted_account_id FROM signal_accounts WHERE user_id = ?';
   const row = queryOne<AccountRow>(database, sql, userId);
   return row && toAccount(masterKey, row);
 }
@@ -49,7 +51,7 @@ export function findSignalAccount(
 export function listSignalAccounts(database: Database, masterKey: MasterKey): SignalAccount[] {
   const rows = queryAll<AccountRow>(
     database,
-    'SELECT user_id, encrypted_number FROM signal_accounts'
+    'SELECT user_id, encrypted_account_id FROM signal_accounts'
   );
   return rows.map((row) => toAccount(masterKey, row));
 }

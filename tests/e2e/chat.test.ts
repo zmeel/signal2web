@@ -80,6 +80,8 @@ test('counts unread messages until the chat is opened', async ({ page, isMobile 
   await openDemo(page);
   await expect(chatButton(page, 'Weekend hikers')).toContainText('unread');
   await openChat(page, 'Weekend hikers');
+  // Only messages that were on the screen count as read.
+  await expect(page.getByRole('article').first()).toBeVisible();
   if (isMobile) await page.goBack();
   await expect(chatButton(page, 'Weekend hikers')).not.toContainText('unread');
 });

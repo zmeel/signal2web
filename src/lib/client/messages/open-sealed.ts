@@ -1,5 +1,6 @@
 import type {
   ChatDetails,
+  EditContent,
   MessageContent,
   ReactionContent,
   SealedChat,
@@ -14,11 +15,13 @@ export interface Chat extends ChatDetails {
   readonly unread: number;
   readonly isArchived: boolean;
   readonly expiresIn: number | null;
+  readonly hasNewIdentity: boolean;
   readonly latest: Message | undefined;
 }
 
 export interface Message extends MessageContent {
   readonly sentAt: number;
+  readonly isEdited: boolean;
   readonly isArchived: boolean;
   readonly expiresIn: number | null;
   readonly reactions: readonly ReactionContent[];
@@ -40,13 +43,17 @@ function requireSame(expected: string, actual: string): void {
 export async function openChat(chat: SealedChat, keyPair: KeyPair): Promise<Chat> {
   const details = await open<ChatDetails>(chat.sealed, keyPair);
   requireSame(chat.id, details.chatId);
-  const { lastMessageAt, unread, isArchived, expiresIn } = chat;
+  const { lastMessageAt, unread, isArchived, expiresIn, hasNewIdentity } = chat;
   const latest = chat.latest ? await openMessage(chat.latest, keyPair) : undefined;
-  return { ...details, lastMessageAt, unread, isArchived, expiresIn, latest };
+  const state = { lastMessageAt, unread, isArchived, expiresIn, hasNewIdentity };
+  return { ...details, ...state, latest };
 }
 
 export async function openMessage(message: SealedMessage, keyPair: KeyPair): Promise<Message> {
-  const content = await open<MessageContent>(message.sealed, keyPair);
+  const original = await open<MessageContent>(message.sealed, keyPair);
+  const edit = message.edit ? await open<EditContent>(message.edit, keyPair) : undefined;
+  if (edit) requireSame(message.id, edit.messageId);
+  const content = { ...original, ...edit };
   requireSame(message.chatId, content.chatId);
   requireSame(message.id, content.messageId);
   const reactions = await Promise.all(
@@ -54,5 +61,6 @@ export async function openMessage(message: SealedMessage, keyPair: KeyPair): Pro
   );
   for (const { messageId } of reactions) requireSame(message.id, messageId);
   const { sentAt, isArchived, expiresIn } = message;
-  return { ...content, sentAt, isArchived, expiresIn, reactions };
+  const isEdited = edit !== undefined;
+  return { ...content, sentAt, isEdited, isArchived, expiresIn, reactions };
 }

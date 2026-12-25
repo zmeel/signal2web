@@ -1,19 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import { expectAccessible } from './support/accessible.ts';
 import { enrol } from './support/accounts.ts';
 import { addAuthenticator } from './support/authenticator.ts';
 import { chatButton, message, openChat, openDemo } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
-
-async function expectAccessible(page: Page): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    // Without motion, because colours that are still fading cannot be judged.
-    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations).toEqual([]);
-  }
-}
 
 for (const path of ['/login', '/recover', '/does-not-exist']) {
   test(`${path} has no detectable accessibility problems`, async ({ page }) => {

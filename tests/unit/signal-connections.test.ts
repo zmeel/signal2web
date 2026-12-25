@@ -15,7 +15,7 @@ test('receives for accounts that were linked before a restart', async () => {
   const { context } = createTestApp();
   const alice = await addLinkedUser(context, 'Alice');
   new SignalConnections(context).start();
-  context.demo.deliverHistory(alice.number);
+  context.demo.deliverHistory(alice.accountId);
   const areAllThere = () => expect(listChats(context.database, alice.id)).toHaveLength(5);
   await vi.waitFor(areAllThere, { timeout: 4000 });
 });
@@ -25,9 +25,9 @@ test('unlinking removes chats and files, and stops receiving', async () => {
   const alice = await addLinkedUser(context, 'Alice');
   const connections = new SignalConnections(context);
   connections.start();
-  context.demo.deliverHistory(alice.number);
+  context.demo.deliverHistory(alice.accountId);
   await connections.unlink(alice.id);
-  context.demo.deliver(alice.number, extraDemoMessage);
+  context.demo.deliver(alice.accountId, extraDemoMessage);
   expect(listChats(context.database, alice.id)).toEqual([]);
   expect(existsSync(join(directory, 'attachments', alice.id))).toBe(false);
 });

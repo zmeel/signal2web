@@ -25,6 +25,16 @@ export interface MessageContent {
   readonly attachments: readonly AttachmentContent[];
   /** Deleted for everyone by its author; nothing of the content is left. */
   readonly isDeleted?: true;
+  readonly notice?: MessageNotice;
+}
+
+/** Kinds of messages that this app cannot show, or only in part. */
+export type MessageNotice = 'sticker' | 'view_once' | 'poll' | 'payment' | 'contact';
+
+/** Sealed apart from the message, because the server cannot open that to change it. */
+export interface EditContent {
+  readonly messageId: string;
+  readonly text: string;
 }
 
 /** The message that this one replies to. */
@@ -67,6 +77,8 @@ export interface SealedChat {
   readonly isArchived: boolean;
   /** How long new messages exist, in seconds, if they disappear. */
   readonly expiresIn: number | null;
+  /** The contact has a new encryption key that the user has not accepted yet. */
+  readonly hasNewIdentity: boolean;
   readonly sealed: string;
   readonly latest: SealedMessage | null;
 }
@@ -76,6 +88,8 @@ export interface SealedMessage {
   readonly chatId: string;
   readonly sentAt: number;
   readonly sealed: string;
+  /** A sealed EditContent, if the author changed the text. */
+  readonly edit: string | null;
   readonly isArchived: boolean;
   /** For a disappearing message: how long it exists after reading or sending, in seconds. */
   readonly expiresIn: number | null;
@@ -128,9 +142,25 @@ export interface OutgoingReaction {
   readonly isRemoved: boolean;
 }
 
+export interface ReadMark {
+  readonly address: string;
+  /** Everything up to this time has been read. */
+  readonly until: number;
+  /** The messages that were unread, as far as they were on the screen. */
+  readonly messages: readonly ReadMessage[];
+}
+
+/** A message by someone else. */
+export interface ReadMessage {
+  readonly author: string;
+  readonly sentAt: number;
+}
+
 /** Signal's limit for deleting a message for everyone. */
 export const remoteDeletionPeriod = 24 * 60 * 60 * 1000;
 /** How many chats or messages one request can archive or delete. */
 export const maximumBulkSize = 500;
+/** How many messages are confirmed as read at once. */
+export const maximumReadMessages = 100;
 export const maximumTextLength = 10_000;
 export const maximumAttachments = 10;

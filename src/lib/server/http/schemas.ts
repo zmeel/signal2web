@@ -1,6 +1,12 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { z } from 'zod';
-import { maximumAttachments, maximumBulkSize, maximumTextLength } from '../../shared/messages.ts';
+import { confirmationCodeLength } from '../../shared/linking.ts';
+import {
+  maximumAttachments,
+  maximumBulkSize,
+  maximumReadMessages,
+  maximumTextLength
+} from '../../shared/messages.ts';
 
 const base64Url = z
   .string()
@@ -143,7 +149,15 @@ export const outgoingReaction = z.object({
   isRemoved: z.boolean()
 });
 
-export const readMark = z.object({ until: timestamp });
+export const readMark = z.object({
+  address,
+  until: timestamp,
+  messages: z.array(z.object({ author: address, sentAt: timestamp })).max(maximumReadMessages)
+});
+export const chatAddress = z.object({ address });
+export const linkingConfirmation = z.object({
+  code: z.string().regex(new RegExp(`^\\d{${confirmationCodeLength}}$`))
+});
 
 const ids = z.array(id).min(1).max(maximumBulkSize);
 export const deletion = z.object({ ids });

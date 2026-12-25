@@ -59,7 +59,7 @@ test('a user deletes their own recent message for everyone', async () => {
   const sentAt = Date.now();
   await receiveMessage(context, alice.id, incoming({ author: undefined, sentAt }));
   await deleteForEveryone(context, alice.id, chatId, { address: 'mira', sentAt });
-  expect(requests).toEqual([[alice.number, 'mira', sentAt]]);
+  expect(requests).toEqual([[alice.accountId, 'mira', sentAt]]);
   const { messages } = await readBack(context, alice);
   expect(messages.find((one) => one.sentAt === sentAt)?.isDeleted).toBe(true);
 });

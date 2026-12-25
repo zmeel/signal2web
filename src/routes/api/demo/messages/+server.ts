@@ -9,6 +9,6 @@ export const POST: RequestHandler = endpointWithoutInput((event) => {
   const { user } = requireSession(event);
   const { database, masterKey, demo } = event.locals.context;
   const account = findSignalAccount(database, masterKey, user.id);
-  if (!account) throw new RequestError('not_found');
-  demo.deliver(account.number, extraDemoMessage);
+  if (!account || !demo) throw new RequestError('not_found');
+  demo.deliver(account.accountId, extraDemoMessage);
 });

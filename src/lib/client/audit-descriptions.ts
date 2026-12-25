@@ -20,6 +20,8 @@ const descriptions: Record<AuditEvent, string> = {
   recovery_code_replaced: 'Recovery code replaced',
   passphrase_changed: 'Passphrase changed',
   signal_linked: 'Signal account linked',
+  signal_linked_again: 'Signal account linked again',
+  signal_linking_failed: 'Linking a Signal account failed',
   signal_unlinked: 'Signal account unlinked'
 };
 

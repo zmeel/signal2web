@@ -5,14 +5,14 @@ import {
   requireRecentSignIn,
   requireSession
 } from '#lib/server/http/endpoint.ts';
+import { readAccountStatus } from '#lib/server/messaging/account-status.ts';
 import { findSignalAccount } from '#lib/server/messaging/signal-accounts.ts';
 import { RequestError } from '#lib/server/request-error.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = endpointWithoutInput((event) => {
+export const GET: RequestHandler = endpointWithoutInput(async (event) => {
   const { user } = requireSession(event);
-  const { database, masterKey } = event.locals.context;
-  return { isLinked: findSignalAccount(database, masterKey, user.id) !== undefined };
+  return readAccountStatus(event.locals.context, user.id);
 });
 
 export const DELETE: RequestHandler = endpointWithoutInput(async (event) => {

@@ -10,6 +10,7 @@
   import { unlockedKey } from '#lib/client/unlocked-key.svelte.ts';
   import ArchiveView from './ArchiveView.svelte';
   import ConversationView from './ConversationView.svelte';
+  import NewChatDialog from './NewChatDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import Sidebar from './Sidebar.svelte';
 
@@ -19,6 +20,7 @@
   const mailbox = (() => new Mailbox(keyPair, endSession))();
   const search = new MessageSearch(mailbox);
   let startFrom = $state.raw<readonly Message[]>([]);
+  let newChat: NewChatDialog;
   let shortcuts: ShortcutsDialog;
   let sidebar: Sidebar;
 
@@ -36,6 +38,12 @@
   function select(chatId: string, message?: Message) {
     startFrom = message ? search.backTo(message) : [];
     open(message?.isArchived ? { showsArchivedMessages: true } : { chatId });
+  }
+
+  async function startChat(chatId: string) {
+    // The chat may be new, so make sure that it is in the list.
+    await mailbox.loadChats();
+    select(chatId);
   }
 
   function openArchive() {
@@ -91,6 +99,7 @@
       selectedId={selected?.chatId}
       onselect={select}
       onopenarchive={openArchive}
+      onnewchat={() => newChat.open()}
       onshortcuts={() => shortcuts.open()}
     />
   </div>
@@ -106,6 +115,7 @@
     <p class="muted nothing">Choose a chat to read it.</p>
   {/if}
 </main>
+<NewChatDialog bind:this={newChat} onselect={startChat} />
 <ShortcutsDialog bind:this={shortcuts} />
 
 <style>

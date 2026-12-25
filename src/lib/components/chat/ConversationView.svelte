@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { callApi } from '#lib/client/api.ts';
+  import { onMount, tick, untrack } from 'svelte';
   import { formatDuration } from '#lib/client/dates.ts';
   import { Conversation, messagesOf } from '#lib/client/messages/conversation.svelte.ts';
   import type { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
+  import { confirmRead } from '#lib/client/messages/outgoing.ts';
   import { Selection } from '#lib/client/messages/selection.svelte.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
@@ -13,6 +13,7 @@
   import IconButton from './IconButton.svelte';
   import MessageActions from './MessageActions.svelte';
   import MessageFeed from './MessageFeed.svelte';
+  import NewIdentityNotice from './NewIdentityNotice.svelte';
   import Pane from './Pane.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
@@ -84,13 +85,14 @@
     messageActions?.askDeletion();
   }
 
-  const unreadUntil = $derived(chat.unread > 0 ? chat.lastMessageAt : 0);
+  const unreadUntil = $derived(
+    conversation.isLoaded && chat.unread > 0 ? chat.lastMessageAt : undefined
+  );
 
   $effect(() => {
     if (!unreadUntil || visibility !== 'visible') return;
-    const until = unreadUntil;
     // Not important enough for an error message; the next visit tries again.
-    callApi('POST', `/api/chats/${chat.chatId}/read`, { until }).catch(() => undefined);
+    untrack(() => confirmRead(chat, conversation.messages)).catch(() => undefined);
   });
 
   async function showSent() {
@@ -130,6 +132,7 @@
     <span class="wide"><ChatActions chats={[chat]} isCompact ondone={onback} /></span>
   {/snippet}
   <FailureMessage message={task.failure} />
+  {#if chat.hasNewIdentity}<NewIdentityNotice {chat} />{/if}
   <MessageFeed
     bind:this={feed}
     {chat}

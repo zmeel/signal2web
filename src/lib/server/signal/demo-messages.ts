@@ -1,6 +1,6 @@
 import type { Person } from '../../shared/messages.ts';
 import { hour, minute } from '../security/durations.ts';
-import type { IncomingMessage } from './gateway.ts';
+import type { Contact, IncomingMessage } from './gateway.ts';
 
 /** An invented message. Its time is given as an age, so the demo always looks recent. */
 export interface DemoMessage {
@@ -19,6 +19,7 @@ export interface DemoMessage {
 const mira: Person = { address: 'demo-mira', name: 'Mira Demo' };
 const joost: Person = { address: 'demo-joost', name: 'Joost Demo' };
 const ana: Person = { address: 'demo-ana', name: 'Ana Demo' };
+const noor: Person = { address: 'demo-noor', name: 'Noor Demo' };
 const miraChat = { kind: 'direct', address: mira.address, title: mira.name } as const;
 const joostChat = { kind: 'direct', address: joost.address, title: joost.name } as const;
 const hikers = { kind: 'group', address: 'demo-hikers', title: 'Weekend hikers' } as const;
@@ -112,17 +113,27 @@ export const extraDemoMessage: DemoMessage = {
 };
 
 /** Whoever answers in the given chat. */
-export function findDemoPartner(
-  address: string
-): Pick<DemoMessage, 'chat' | 'expiresIn'> & { author: Person } {
-  const partners: ReturnType<typeof findDemoPartner>[] = [
-    { chat: miraChat, author: mira },
-    { chat: joostChat, author: joost },
-    { chat: anaChat, author: ana, expiresIn: 60 },
-    { chat: hikers, author: joost },
-    { chat: bookClub, author: ana }
-  ];
+interface DemoPartner extends Pick<DemoMessage, 'chat' | 'expiresIn'> {
+  /** Who answers in this chat. */
+  readonly author: Person;
+}
+
+const partners: readonly DemoPartner[] = [
+  { chat: miraChat, author: mira },
+  { chat: joostChat, author: joost },
+  { chat: anaChat, author: ana, expiresIn: 60 },
+  // Has not written yet, to try out starting a chat.
+  { chat: { kind: 'direct', address: noor.address, title: noor.name }, author: noor },
+  { chat: hikers, author: joost },
+  { chat: bookClub, author: ana }
+];
+
+export function findDemoPartner(address: string): DemoPartner {
   const partner = partners.find(({ chat }) => chat.address === address);
   if (!partner) throw new Error('Unknown demo chat');
   return partner;
+}
+
+export function listDemoContacts(): Contact[] {
+  return partners.map(({ chat }) => chat);
 }

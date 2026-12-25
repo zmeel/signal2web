@@ -76,6 +76,14 @@ test('another user cannot read chats, messages or attachments', async ({ page, n
   await expect(newDevice.getByText('There are no chats yet.')).toBeVisible();
 });
 
+function post(page: Page, path: string, content: object): Promise<number> {
+  const input = { path, body: JSON.stringify(content) };
+  return page.evaluate(async ({ path, body }) => {
+    const headers = { 'content-type': 'application/json' };
+    return (await fetch(path, { method: 'POST', headers, body })).status;
+  }, input);
+}
+
 test('another user cannot send, react, mark as read or delete', async ({ page, newDevice }) => {
   await openDemo(page);
   await openDemo(newDevice);
@@ -84,16 +92,12 @@ test('another user cannot send, react, mark as read or delete', async ({ page, n
   const requests = {
     messages: { address: 'demo-mira', text: 'Hi', quote: null, attachments: [] },
     reactions: { address: 'demo-mira', target, emoji: '👍', isRemoved: false },
-    read: { until: 1 },
+    read: { address: 'demo-mira', until: 1, messages: [target] },
+    identity: { address: 'demo-mira' },
     'remote-deletions': { address: 'demo-mira', sentAt: 1 }
   };
   for (const [action, body] of Object.entries(requests)) {
-    const input = { path: `/api/chats/${chatId}/${action}`, body: JSON.stringify(body) };
-    const status = await newDevice.evaluate(async ({ path, body }) => {
-      const headers = { 'content-type': 'application/json' };
-      return (await fetch(path, { method: 'POST', headers, body })).status;
-    }, input);
-    expect(status).toBe(404);
+    expect(await post(newDevice, `/api/chats/${chatId}/${action}`, body)).toBe(404);
   }
 });
 

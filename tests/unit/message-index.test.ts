@@ -4,7 +4,7 @@ import { MessageIndex } from '../../src/lib/client/messages/message-index.ts';
 import type { Message } from '../../src/lib/client/messages/open-sealed.ts';
 
 function message(messageId: string, text: string, changes: Partial<Message> = {}): Message {
-  const state = { isArchived: false, expiresIn: null };
+  const state = { isEdited: false, isArchived: false, expiresIn: null };
   const base = {
     chatId: 'one',
     sentAt: Number(messageId),

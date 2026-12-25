@@ -60,16 +60,16 @@ test('the database refuses a message in the chat of another user', async () => {
 
 test('one Signal account cannot belong to two users', async () => {
   const { context, database, alice, bob } = await setUp();
-  const account = { userId: bob.id, number: alice.number };
+  const account = { userId: bob.id, accountId: alice.accountId };
   deleteSignalAccount(database, bob.id);
   expect(() => insertSignalAccount(database, context.masterKey, account)).toThrow(/UNIQUE/);
 });
 
-test('an encrypted number cannot be moved to another user', async () => {
+test('an encrypted account ID cannot be moved to another user', async () => {
   const { context, database, alice, bob } = await setUp();
-  const sql = 'SELECT encrypted_number AS value FROM signal_accounts WHERE user_id = ?';
+  const sql = 'SELECT encrypted_account_id AS value FROM signal_accounts WHERE user_id = ?';
   const value = queryOne<{ value: Uint8Array }>(database, sql, alice.id)?.value ?? null;
-  const swap = 'UPDATE signal_accounts SET encrypted_number = ? WHERE user_id = ?';
+  const swap = 'UPDATE signal_accounts SET encrypted_account_id = ? WHERE user_id = ?';
   database.prepare(swap).run(value, bob.id);
   expect(() => listSignalAccounts(database, context.masterKey)).toThrow();
 });

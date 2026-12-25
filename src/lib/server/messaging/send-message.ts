@@ -1,3 +1,4 @@
+import { encryptedSize, maximumFileSize } from '../../shared/attachment-format.ts';
 import type { MessageContent, OutgoingAttachment, OutgoingMessage } from '../../shared/messages.ts';
 import { findPublicKey } from '../accounts/key-wraps.ts';
 import type { AppContext } from '../app-context.ts';
@@ -8,7 +9,7 @@ import { inTransaction } from '../storage/database.ts';
 import { deleteUpload, findUpload, type StoredAttachment } from './attachments.ts';
 import { messageFingerprint } from './fingerprints.ts';
 import { findMessageId } from './messages.ts';
-import { requireOwnChat, throughSignal } from './outgoing.ts';
+import { requireOwnChat, sendToChat } from './outgoing.ts';
 import { publish } from './publish.ts';
 import { storeMessage, type MessageToStore } from './store-message.ts';
 
@@ -24,10 +25,11 @@ export async function sendMessage(
   if (!publicKey) throw new RequestError('not_found');
   // Everything that can be refused is checked before anything is sent.
   const files = draft.attachments.map(({ id }) => requireUpload(context, userId, id));
+  requireReasonableSize(files);
   const content = describeContent(context, userId, draft);
   const message = await prepare(context, userId, draft);
-  const send = (number: string) => context.signal.send(number, message);
-  const sentAt = await throughSignal(context, userId, send);
+  const send = (accountId: string) => context.signal.send(accountId, message);
+  const sentAt = await sendToChat(context, userId, { id: chatId, address: draft.address }, send);
   const target = { author: undefined, sentAt };
   const fingerprint = messageFingerprint(context, userId, draft.address, target);
   const identity = { userId, chatId, publicKey, fingerprint };
@@ -42,6 +44,12 @@ function store(context: AppContext, message: MessageToStore): void {
     return storeMessage(database, message);
   });
   publish(context, userId, { chats: [chatId], messages: [messageId] });
+}
+
+/** The Signal service holds a whole message in memory, so the limit goes for all files together. */
+function requireReasonableSize(files: readonly StoredAttachment[]): void {
+  const total = files.reduce((sum, { size }) => sum + size, 0);
+  if (total > encryptedSize(maximumFileSize)) throw new RequestError('too_large');
 }
 
 function requireUpload({ database }: AppContext, userId: string, id: string): StoredAttachment {

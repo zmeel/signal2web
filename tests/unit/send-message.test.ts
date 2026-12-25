@@ -20,7 +20,7 @@ import { gatewayWithFiles, incoming } from './support/incoming.ts';
 import { readBack } from './support/read-back.ts';
 
 interface Sent {
-  readonly number: string;
+  readonly accountId: string;
   readonly message: MessageToSend;
   readonly files: Buffer[];
 }
@@ -28,12 +28,12 @@ interface Sent {
 /** Remembers what reaches Signal, with the content of the files. */
 function recordingGateway() {
   const sent: Sent[] = [];
-  const send = async (number: string, message: MessageToSend) => {
+  const send = async (accountId: string, message: MessageToSend) => {
     const files: Buffer[] = [];
     for (const { content } of message.attachments) {
       files.push(Buffer.concat(await Array.fromAsync(content)));
     }
-    sent.push({ number, message, files });
+    sent.push({ accountId, message, files });
     // Later than the received messages, whose invented times run ahead of the clock.
     return Date.now() + 60 * 60 * 1000;
   };
@@ -67,7 +67,7 @@ test('a sent message goes to the right contact and is stored for its writer', as
   const { context, sent, alice, bob, chatId } = await setUp();
   await sendMessage(context, alice.id, chatId, draft());
   expect(sent).toMatchObject([
-    { number: alice.number, message: { chatAddress: 'mira', text: 'Answer' } }
+    { accountId: alice.accountId, message: { chatAddress: 'mira', text: 'Answer' } }
   ]);
   const { messages } = await readBack(context, alice);
   expect(messages[0]).toMatchObject({ text: 'Answer' });

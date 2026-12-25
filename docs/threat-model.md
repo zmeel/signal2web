@@ -61,6 +61,7 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | Active content in attachments (HTML, SVG, scripts) | The browser looks at the content itself, not at the claimed type. Only common picture, audio and video formats that cannot contain scripts are shown; everything else can only be saved | 2, 3  |
 | Misleading names or text                           | Always rendered as text. Control characters and characters that reverse text are removed                                                                                                | 3     |
 | Misleading links                                   | Only `http` and `https` links whose visible host is the real one become clickable. They open separately and do not reveal where they were clicked                                       | 3     |
+| Taking over a contact                              | Signal holds back messages when the safety number changes. The chat shows a warning until the user accepts it                                                                           | 5     |
 | Oversized content                                  | Size limits and storage quotas                                                                                                                                                          | 2     |
 
 ### Someone who steals the database, a disk or a backup
@@ -136,6 +137,26 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   who can write to the database could add invented messages. They still cannot read
   existing ones, and the browser notices if records are swapped.
 - Rate limits and pending passkey requests live in memory and reset on restart.
+
+## Known limits of the connection to Signal
+
+- **Received files are briefly unencrypted on disk.** signal-cli saves each file in its own
+  folder. The app encrypts it into its own storage and deletes the original right away.
+  Files it does not use, such as link previews, are removed within about 20 minutes.
+- **signal-cli keeps received messages in its unencrypted folder** until it has passed
+  them on, which normally takes less than a second.
+- **The service must belong to this app alone.** It cannot tell who scanned a QR code, so
+  accounts that belong to no user here are removed: at the start, and before each link.
+- **A code proves who owns a linked account.** Without it, someone could show their own QR
+  code to a victim and read along. The code goes to the victim's phone, with a warning.
+  A victim who passes on that code as well is not protected.
+- **The Signal service is software of others**, and holds the most sensitive keys. It has
+  no published port, no rights on the machine and a pinned version. It does need the
+  internet, so if it were compromised, nothing here would stop it from leaking those keys.
+- **Reading sends confirmations**, if the user allows those in Signal. That includes chats
+  with people who are not contacts yet.
+- **Timers are known from the first message on.** Signal does not tell the app the timer of
+  a chat in advance, so a chat started here shows it only after a message has arrived.
 
 ## Out of scope
 

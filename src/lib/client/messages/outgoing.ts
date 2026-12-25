@@ -1,12 +1,23 @@
 import { maximumFileSize } from '#lib/shared/attachment-format.ts';
-import type {
-  OutgoingAttachment,
-  OutgoingMessage,
-  OutgoingReaction,
-  StoredFile
+import {
+  maximumReadMessages,
+  type MessageNotice,
+  type OutgoingAttachment,
+  type OutgoingMessage,
+  type OutgoingReaction,
+  type ReadMark,
+  type StoredFile
 } from '#lib/shared/messages.ts';
 import { ApiError, callApi, uploadFile } from '../api.ts';
 import type { Chat, Message } from './open-sealed.ts';
+
+export const noticeNames: Record<MessageNotice, string> = {
+  sticker: 'Sticker',
+  view_once: 'View-once media',
+  poll: 'Poll',
+  payment: 'Payment',
+  contact: 'Shared contact'
+};
 
 export interface Draft {
   readonly text: string;
@@ -28,7 +39,8 @@ async function upload(file: File): Promise<OutgoingAttachment> {
 }
 
 export async function sendDraft(chat: Chat, { text, files, replyTo }: Draft): Promise<void> {
-  if (files.some(({ size }) => size > maximumFileSize)) throw new ApiError('too_large');
+  const totalSize = files.reduce((total, { size }) => total + size, 0);
+  if (totalSize > maximumFileSize) throw new ApiError('too_large');
   const attachments: OutgoingAttachment[] = [];
   // One by one, so the server can keep count of the available space.
   for (const file of files) attachments.push(await upload(file));
@@ -54,7 +66,22 @@ export async function toggleReaction(chat: Chat, message: Message, emoji: string
 }
 
 /** One line that stands for the whole message, such as in the list of chats. */
-export function previewText({ text, attachments, isDeleted }: Message): string {
+export function previewText({ text, attachments, isDeleted, notice }: Message): string {
   if (isDeleted) return 'Message deleted';
-  return text || attachments.map(({ name }) => name).join(', ');
+  const files = attachments.map(({ name }) => name).join(', ');
+  return [notice && noticeNames[notice], text || files].filter(Boolean).join(': ');
+}
+
+/**
+ * Tells the server up to where a chat has been read, and which messages that concerns.
+ * Signal passes this on to the authors, if the user allows that in the settings of Signal.
+ */
+export async function confirmRead(chat: Chat, shown: readonly Message[]): Promise<void> {
+  const { chatId, address, unread, lastMessageAt: until } = chat;
+  const received = shown.flatMap(({ author, sentAt }) =>
+    author ? [{ author: author.address, sentAt }] : []
+  );
+  const messages = received.slice(-Math.min(unread, maximumReadMessages));
+  const mark: ReadMark = { address, until, messages };
+  await callApi('POST', `/api/chats/${chatId}/read`, mark);
 }

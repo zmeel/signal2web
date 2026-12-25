@@ -4,15 +4,18 @@ import { createAppContext, type AppContext } from '#lib/server/app-context.ts';
 import { guardRequest } from '#lib/server/http/request-guard.ts';
 import { applySecurityHeaders } from '#lib/server/http/security-headers.ts';
 import { scheduleExpiry } from '#lib/server/messaging/disappearing.ts';
+import { DeviceLinking } from '#lib/server/messaging/device-linking.ts';
 import { SignalConnections } from '#lib/server/messaging/signal-connections.ts';
 import { describeError, log } from '#lib/server/logger.ts';
+import type { SignalDevices } from '#lib/server/signal/gateway.ts';
 import { refuseRoot } from '#lib/server/security/process-user.ts';
 import { createId } from '#lib/server/security/tokens.ts';
 import { toTheme } from '#lib/shared/theme.ts';
-import { scheduleHousekeeping } from '#lib/server/storage/housekeeping.ts';
+import { scheduleHousekeeping, scheduleLeftoverRemoval } from '#lib/server/storage/housekeeping.ts';
 
 let context: AppContext;
 let connections: SignalConnections;
+let linking: DeviceLinking | undefined;
 
 export const init: ServerInit = () => {
   if (!dev) refuseRoot(process.getuid?.());
@@ -21,11 +24,23 @@ export const init: ServerInit = () => {
   scheduleExpiry(context);
   connections = new SignalConnections(context);
   connections.start();
+  if (context.devices) connectDevices(context, context.devices);
+  // Finishes what has arrived already. The web server handles the rest of the shutdown.
+  process.once('SIGTERM', () => void connections.stop());
   log('started');
 };
 
+function connectDevices(current: AppContext, devices: SignalDevices): void {
+  linking = new DeviceLinking(current, devices, connections);
+  linking.removeUnknownAccounts().catch((error: unknown) => {
+    log('signal_unavailable', describeError(error));
+  });
+  scheduleLeftoverRemoval(current.signal);
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.connections = connections;
+  event.locals.linking = linking;
   const refusal = await guardRequest(event, context);
   const theme = toTheme(event.cookies.get('theme'));
   const transformPageChunk = ({ html }: { html: string }) => html.replace('%theme%', theme);

@@ -11,6 +11,7 @@ interface MessageRow {
   sealed: Uint8Array;
   is_archived: number;
   expires_in: number | null;
+  sealed_edit: Uint8Array | null;
 }
 
 export interface NewMessage {
@@ -40,7 +41,8 @@ export interface PageRequest {
 }
 
 const selectMessages = `
-  SELECT id, user_id, chat_id, sent_at, sealed, is_archived, expires_in FROM messages`;
+  SELECT id, user_id, chat_id, sent_at, sealed, is_archived, expires_in, sealed_edit
+  FROM messages`;
 const start: PagePosition = { sentAt: Number.MAX_SAFE_INTEGER, id: '' };
 
 function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
@@ -49,6 +51,7 @@ function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
     chatId: row.chat_id,
     sentAt: row.sent_at,
     sealed: encodeBytes(row.sealed),
+    edit: row.sealed_edit && encodeBytes(row.sealed_edit),
     isArchived: row.is_archived === 1,
     expiresIn: row.expires_in,
     reactions: listReactions(database, row.user_id, row.id)
@@ -91,8 +94,25 @@ export function findMessageId(
   userId: string,
   fingerprint: Uint8Array
 ): string | undefined {
-  const sql = 'SELECT id FROM messages WHERE user_id = ? AND message_fingerprint = ?';
-  return queryOne<{ id: string }>(database, sql, userId, fingerprint)?.id;
+  const sql = `SELECT id FROM messages WHERE user_id = ? AND message_fingerprint = ?
+               UNION ALL
+               SELECT message_id FROM message_edits WHERE user_id = ? AND edit_fingerprint = ?`;
+  const values = [userId, fingerprint, userId, fingerprint];
+  return queryOne<{ id: string }>(database, sql, ...values)?.id;
+}
+
+/** Replaces an earlier edit. The fingerprint is that of the message at the time of the edit. */
+export function saveEdit(
+  database: Database,
+  userId: string,
+  id: string,
+  { fingerprint, sealed }: Pick<NewMessage, 'fingerprint' | 'sealed'>
+): void {
+  const sql = 'UPDATE messages SET sealed_edit = ? WHERE id = ? AND user_id = ?';
+  execute(database, sql, sealed, id, userId);
+  const insert = `INSERT OR IGNORE INTO message_edits (user_id, edit_fingerprint, message_id)
+                  VALUES (?, ?, ?)`;
+  execute(database, insert, userId, fingerprint, id);
 }
 
 export function insertMessage(database: Database, message: NewMessage): void {

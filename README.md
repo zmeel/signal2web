@@ -8,8 +8,8 @@ their own Signal account.
 
 ## Status
 
-Under construction. Accounts, encrypted storage and the chat interface work, but
-**only with invented demo messages.** Real Signal accounts cannot be linked yet.
+Under construction. Real Signal accounts can be linked, but this is new and has had
+**little use with real accounts.** Keep Signal on your phone as your main device.
 
 | Phase | Result                                               | State   |
 | ----- | ---------------------------------------------------- | ------- |
@@ -18,7 +18,7 @@ Under construction. Accounts, encrypted storage and the chat interface work, but
 | 2     | Encrypted storage and user isolation, on fake data   | Done    |
 | 3     | Chat interface, on fake data                         | Done    |
 | 4     | Archive, deletion, disappearing messages             | Done    |
-| 5     | Linking real Signal accounts                         | Planned |
+| 5     | Linking real Signal accounts                         | Testing |
 | 6     | Notifications, final hardening, full operating guide | Planned |
 
 ## Security
@@ -34,11 +34,17 @@ new messages. Use an installation only if you trust the person who runs it.
 - Search through all messages, on your own device
 - Archive, restore or delete messages and whole chats, one or many at once
 - Delete your own recent messages for everyone
+- Start a chat with any of your Signal contacts and groups
+- Warns you when the safety number of a contact changes
 - Disappearing messages disappear here too, including from the archive
 - Light and dark colours, on computers and phones
 - Works entirely with the keyboard; press `Ctrl+/` for an overview
 
-Voice and video calls are not supported.
+Voice and video calls are not supported. Stickers, polls and view-once media show only
+that they are there; open Signal on your phone to see them.
+
+**Older messages do not come along.** You see what is sent and received from the moment
+you link your account, even if your phone offers to transfer the history.
 
 ## Check your machine
 
@@ -60,7 +66,7 @@ account to a `docker` group to avoid `sudo`: that group amounts to root access.
 Create the folders:
 
 ```bash
-sudo mkdir -p app-data secrets
+sudo mkdir -p app-data signal-data secrets
 ```
 
 Create the master key. This command refuses to replace a key that already exists:
@@ -76,8 +82,15 @@ user on the machine itself.
 sudo chown -R 10001:10001 app-data secrets
 ```
 
+The part that connects to Signal has a user of its own (ID 1000). On some systems that is
+also the first person who got an account on the machine, who can then read this folder.
+
 ```bash
-sudo chmod 700 app-data secrets
+sudo chown -R 1000:1000 signal-data
+```
+
+```bash
+sudo chmod 700 app-data signal-data secrets
 ```
 
 ```bash
@@ -126,17 +139,62 @@ that one. While the setting is missing, the log contains `proxy_not_trusted`:
 sudo docker compose logs app
 ```
 
+### Linking Signal
+
+Every user links their own account, on the page with their chats:
+
+1. Choose **Link Signal account**, and scan the QR code with Signal on your phone, under
+   **Settings** and **Linked devices**.
+2. Signal2Web sends a code to your own **Note to Self**. Enter it on the page. This
+   proves that the scanned account is yours.
+
+One person at a time can link. If someone just stopped halfway, wait a few minutes.
+
+- **No new messages?** If the device is gone from your phone's list, choose **Link again**
+  in the settings. Your stored messages stay. Signal removes linked devices that have
+  not been used for about a month, for example because the server was off.
+- **Unlinking** in the settings deletes everything stored here. Then remove the device on
+  your phone too.
+- **Read confirmations** follow the setting in Signal on your phone.
+
+If you used an earlier version, first choose **Remove demo chats**.
+
+The `signal` service must belong to this app alone: accounts that belong to no user here
+are removed from it. It writes no log, because that would contain phone numbers. To solve
+a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the app again:
+
+```bash
+sudo docker compose logs signal
+```
+
+`signal-data` holds the keys of the linked devices and is **not encrypted**. Whoever copies
+it can read new messages and send as your users, so protect its backups accordingly.
+
 ### The master key
 
-`secrets/master.key` encrypts data that the server itself needs, such as phone
-numbers. It cannot open messages; only each user can do that. The app does not
+`secrets/master.key` encrypts data that the server itself needs, such as which
+Signal account belongs to whom. It cannot open messages; only each user can do that. The app does not
 start without the key that belongs to its database, so keep a copy. Store that copy
-**apart from backups of `app-data`**: together they reveal the phone numbers.
+**apart from backups of `app-data`**: together they reveal the accounts.
 
 ### Upgrading from phase 1
 
 The master key is new in phase 2. Before starting the new version, create the
 `secrets` folder and the key with the commands above. Existing accounts are kept.
+
+### Upgrading from phase 4 or earlier
+
+The folder `signal-data` is new in phase 5. Create it before starting the new version, and
+give it to its user, with the commands above. The Signal service needs about 2 GB of disk
+space and up to 2 GB of memory. Then get the new version and start it:
+
+```bash
+sudo git pull
+```
+
+```bash
+sudo docker compose up -d --build --wait
+```
 
 ### Losing access
 
@@ -163,11 +221,15 @@ Requires Node.js 26.
 | `npm test`         | Unit tests                                                            |
 | `npm run test:e2e` | Browser tests; start the test container first                         |
 
-The browser tests run against the real container, with throw-away data:
+The browser tests run against the real container, with throw-away data. An imitation
+takes the place of Signal, so no real account is ever involved:
 
 ```bash
 npm run test:e2e:server
 ```
+
+Without `SIGNAL_API_URL`, the app is a demo server with invented people and messages. That
+is also how `npm run dev` works.
 
 Functions have at most 20 lines. ESLint enforces this, and it cannot be switched
 off in a file. Comments explain why, not what. Never commit real phone numbers,

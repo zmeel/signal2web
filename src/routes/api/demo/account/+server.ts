@@ -5,12 +5,13 @@ import { RequestError } from '#lib/server/request-error.ts';
 import type { RequestHandler } from './$types';
 
 /** Links an invented Signal account that comes with a few chats. */
-export const POST: RequestHandler = endpointWithoutInput((event) => {
+export const POST: RequestHandler = endpointWithoutInput(async (event) => {
   const { user } = requireSession(event);
   const { database, masterKey, demo } = event.locals.context;
+  if (!demo) throw new RequestError('not_found');
   if (findSignalAccount(database, masterKey, user.id)) throw new RequestError('already_linked');
-  const number = demo.createNumber();
-  event.locals.connections.link({ userId: user.id, number });
+  const accountId = demo.createAccountId();
+  await event.locals.connections.link({ userId: user.id, accountId });
   recordAudit(database, 'signal_linked', ownAudit(event, user.id));
-  demo.deliverHistory(number);
+  demo.deliverHistory(accountId);
 });

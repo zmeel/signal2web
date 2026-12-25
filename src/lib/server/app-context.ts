@@ -6,7 +6,8 @@ import { Challenges } from './security/challenges.ts';
 import { MasterKey } from './security/master-key.ts';
 import { RateLimits } from './security/rate-limits.ts';
 import { DemoGateway } from './signal/demo-gateway.ts';
-import type { SignalGateway } from './signal/gateway.ts';
+import type { SignalDevices, SignalGateway } from './signal/gateway.ts';
+import { RestGateway } from './signal/rest/rest-gateway.ts';
 import { AttachmentFiles } from './storage/attachment-files.ts';
 import { openDatabase, type Database } from './storage/database.ts';
 import { requireMatchingMasterKey } from './storage/master-key-check.ts';
@@ -20,8 +21,21 @@ export interface AppContext {
   readonly rateLimits: RateLimits;
   readonly liveUpdates: LiveUpdates;
   readonly signal: SignalGateway;
-  /** The same service as above, with the extra functions of the demo. */
-  readonly demo: DemoGateway;
+  /** Only when the server is connected to Signal. */
+  readonly devices: SignalDevices | undefined;
+  /** Only when it is not: the same service as "signal", with the extras of the demo. */
+  readonly demo: DemoGateway | undefined;
+}
+
+type SignalServices = Pick<AppContext, 'signal' | 'devices' | 'demo'>;
+
+function createSignalServices(apiUrl: string | undefined): SignalServices {
+  if (apiUrl) {
+    const service = new RestGateway(apiUrl);
+    return { signal: service, devices: service, demo: undefined };
+  }
+  const demo = new DemoGateway();
+  return { signal: demo, devices: undefined, demo };
 }
 
 export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
@@ -31,7 +45,6 @@ export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
   const masterKey = new MasterKey(config.masterKeyFile);
   const database = openDatabase(join(config.dataDirectory, 'signal2web.db'));
   requireMatchingMasterKey(database, masterKey);
-  const demo = new DemoGateway();
   return {
     config,
     database,
@@ -40,7 +53,6 @@ export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
     webAuthn: new WebAuthn(config.origin, new Challenges()),
     rateLimits: new RateLimits(),
     liveUpdates: new LiveUpdates(),
-    signal: demo,
-    demo
+    ...createSignalServices(config.signalApiUrl)
   };
 }

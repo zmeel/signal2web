@@ -14,11 +14,16 @@ const messages: Record<ApiErrorCode, string> = {
   name_mixes_alphabets: 'Use letters from one alphabet only, so names cannot be imitated.',
   last_passkey: 'This is your only passkey. Add another one before removing it.',
   own_account: 'You cannot do this to your own account.',
-  already_linked: 'A Signal account is already linked.',
+  already_linked: 'This Signal account is already in use on this server.',
+  not_linked: 'Link your Signal account first.',
+  linking_busy: 'Another link is still being handled. Try again in a few minutes.',
+  wrong_code: 'That code is not correct. Check the message in Note to Self.',
+  identity_changed: 'The safety number of this contact changed. Accept it first.',
   too_late: 'Signal only allows this during the first 24 hours.',
-  too_large: 'That is too large. A file can be at most 100 MB.',
+  too_large: 'That is too large. The files of a message can be 100 MB together.',
   storage_full: 'Your storage on this server is full.',
   send_failed: 'Signal did not accept this. Try again later.',
+  signal_unavailable: 'Signal cannot be reached right now. Try again later.',
   too_many_requests: 'Too many attempts. Wait a few minutes and try again.',
   unavailable: 'The server cannot be reached. Check your connection and try again.'
 };

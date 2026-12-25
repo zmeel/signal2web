@@ -17,6 +17,8 @@ export type LogEvent =
   | 'message_failed'
   | 'expiry_failed'
   | 'send_failed'
+  | 'signal_unavailable'
+  | 'linking_failed'
   | 'attachment_failed'
   | 'housekeeping_failed';
 

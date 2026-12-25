@@ -39,7 +39,7 @@ test('nothing readable reaches the disk', async () => {
   const disk = readDisk(directory);
   // Proves that the search would find readable text.
   expect(disk).toContain('Alice');
-  for (const secret of ['secret-', 'Mira Test', 'mira', alice.number]) {
+  for (const secret of ['secret-', 'Mira Test', 'mira', alice.accountId]) {
     expect(disk).not.toContain(secret);
   }
 });

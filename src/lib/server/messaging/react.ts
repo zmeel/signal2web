@@ -5,7 +5,7 @@ import { sealForUser } from '../security/sealing.ts';
 import type { IncomingReaction } from '../signal/gateway.ts';
 import { messageFingerprint, reactionFingerprint } from './fingerprints.ts';
 import { findMessage, findMessageId } from './messages.ts';
-import { requireOwnChat, throughSignal } from './outgoing.ts';
+import { requireOwnChat, sendToChat } from './outgoing.ts';
 import { deleteReaction, saveReaction } from './reactions.ts';
 import { RequestError } from '../request-error.ts';
 import { publish } from './publish.ts';
@@ -53,6 +53,7 @@ export async function sendReaction(
   const messageId = findMessageId(context.database, userId, fingerprint);
   if (!messageId) throw new RequestError('not_found');
   const reaction = { chatAddress: address, target: signalTarget, emoji, isRemoved };
-  await throughSignal(context, userId, (number) => context.signal.react(number, reaction));
+  const chat = { id: chatId, address };
+  await sendToChat(context, userId, chat, (accountId) => context.signal.react(accountId, reaction));
   storeReaction(context, userId, messageId, { author: undefined, emoji, isRemoved });
 }

@@ -1,31 +1,53 @@
-import type { Person } from '../../shared/messages.ts';
+import type { ChatDetails, MessageNotice, Person, ReadMessage } from '../../shared/messages.ts';
 
 /** What the rest of the app knows about Signal, whichever service is behind it. */
 export interface SignalGateway {
-  /** Starts receiving. Returns a function that stops it. */
-  subscribe(number: string, onEvent: (event: IncomingEvent) => void): () => void;
+  /** Starts receiving. Returns a function that stops it, once everything is passed on. */
+  subscribe(accountId: string, onEvent: (event: IncomingEvent) => void): () => Promise<void>;
   /** Returns the time that Signal gave to the message, which is part of its identity. */
-  send(number: string, message: MessageToSend): Promise<number>;
-  react(number: string, reaction: ReactionToSend): Promise<void>;
+  send(accountId: string, message: MessageToSend): Promise<number>;
+  react(accountId: string, reaction: ReactionToSend): Promise<void>;
   /** Works for messages of the user only. */
-  deleteForEveryone(number: string, chatAddress: string, sentAt: number): Promise<void>;
+  deleteForEveryone(accountId: string, chatAddress: string, sentAt: number): Promise<void>;
+  /** Tells the user's other devices, and the authors if the user allows that in Signal. */
+  confirmRead(accountId: string, messages: readonly ReadMessage[]): Promise<void>;
+  /** Everyone the user can write to. */
+  listContacts(accountId: string): Promise<Contact[]>;
+  /** Accepts the new encryption key of a contact. */
+  acceptIdentity(accountId: string, address: string): Promise<void>;
   readAttachment(id: string): AsyncIterable<Uint8Array>;
   /** Removes the service's own, unencrypted copy. */
   deleteAttachment(id: string): Promise<void>;
+  /** Removes unencrypted files that nobody asked for. Meant to be called regularly. */
+  deleteLeftovers(): Promise<void>;
+}
+
+/** Manages for which Signal accounts the service is a linked device. */
+export interface SignalDevices {
+  /** Returns the content of a QR code. Whoever scans it links their account. */
+  startLinking(): Promise<string>;
+  listAccounts(): Promise<string[]>;
+  /** Removes the device keys and contacts of an account from the service. */
+  removeAccount(accountId: string): Promise<void>;
 }
 
 export type IncomingEvent =
   | { readonly type: 'message'; readonly message: IncomingMessage }
+  | { readonly type: 'edit'; readonly edit: IncomingEdit }
   | { readonly type: 'reaction'; readonly reaction: IncomingReaction }
   | { readonly type: 'deletion'; readonly deletion: IncomingDeletion }
-  | { readonly type: 'timer'; readonly timer: IncomingTimer };
+  | { readonly type: 'timer'; readonly timer: IncomingTimer }
+  | { readonly type: 'read'; readonly read: ReadElsewhere }
+  | { readonly type: 'identity'; readonly person: Person };
+
+/** The addresses of groups start with this, and those of people never do. */
+export const groupPrefix = 'group.';
+
+/** A person or group, whether or not there is a chat with them here. */
+export type Contact = Omit<ChatDetails, 'chatId'>;
 
 export interface IncomingMessage {
-  readonly chat: {
-    readonly kind: 'direct' | 'group';
-    readonly address: string;
-    readonly title: string;
-  };
+  readonly chat: Contact;
   /** Undefined for messages that the user sent from another device. */
   readonly author: Person | undefined;
   /** In milliseconds. Signal uses it, together with the author, to identify a message. */
@@ -37,8 +59,25 @@ export interface IncomingMessage {
     readonly text: string;
   };
   readonly attachments: readonly IncomingAttachment[];
+  /** Says what the message is when this app cannot show it. */
+  readonly notice?: MessageNotice | undefined;
   /** In seconds, for a message that disappears. */
   readonly expiresIn?: number | undefined;
+}
+
+/** The author replaced the text of a message. */
+export interface IncomingEdit {
+  readonly chatAddress: string;
+  readonly target: MessageTarget;
+  /** From now on, Signal can use this time too when it refers to the message. */
+  readonly editedAt: number;
+  readonly text: string;
+}
+
+/** The user read a message on another device. */
+export interface ReadElsewhere extends ReadMessage {
+  /** Signal does not tell in which chat, so these are the possible ones. */
+  readonly chatAddresses: readonly string[];
 }
 
 /** Somebody deleted their own message for everyone. */

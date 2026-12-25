@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatDuration, formatMoment, formatTime } from '#lib/client/dates.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
-  import { ownReaction } from '#lib/client/messages/outgoing.ts';
+  import { noticeNames, ownReaction } from '#lib/client/messages/outgoing.ts';
   import Attachment from './Attachment.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
@@ -69,13 +69,17 @@
       />
     {/if}
     {#each message.attachments as attachment, index (index)}<Attachment {attachment} />{/each}
-    {#if message.isDeleted}<p class="deleted">Message deleted</p>{/if}
+    {#if message.isDeleted}<p class="note">Message deleted</p>{/if}
+    {#if message.notice}
+      <p class="note">{noticeNames[message.notice]} · open Signal on your phone to see it</p>
+    {/if}
     {#if message.text}<MessageText text={message.text} />{/if}
     <span class="facts">
       {#if message.expiresIn}
         <span class="timer" title={timerText}><Icon name="timer" /></span>
         <span class="visually-hidden">{timerText}</span>
       {/if}
+      {#if message.isEdited}Edited{/if}
       <time datetime={new Date(message.sentAt).toISOString()} title={formatMoment(message.sentAt)}>
         {formatTime(message.sentAt)}
       </time>
@@ -166,7 +170,7 @@
     font-size: 0.8125rem;
   }
 
-  .deleted {
+  .note {
     color: var(--text-muted);
     font-style: italic;
   }

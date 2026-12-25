@@ -14,11 +14,22 @@ export function incomingFile(id = 'file', size = 5) {
   return { id, name: 'secret-name.txt', contentType: 'text/plain', size };
 }
 
+const silentGateway = {
+  subscribe: () => async () => {},
+  send: async () => Date.now(),
+  react: async () => {},
+  deleteForEveryone: async () => {},
+  confirmRead: async () => {},
+  listContacts: async () => [],
+  acceptIdentity: async () => {},
+  deleteLeftovers: async () => {}
+};
+
 /** Serves the given files and remembers which originals were deleted. */
 export function gatewayWithFiles(files: Record<string, Uint8Array>) {
   const deleted: string[] = [];
   const gateway: SignalGateway = {
-    subscribe: () => () => {},
+    ...silentGateway,
     async *readAttachment(id) {
       const file = files[id];
       if (!file) throw new Error('missing');
@@ -27,9 +38,6 @@ export function gatewayWithFiles(files: Record<string, Uint8Array>) {
         yield file.subarray(start, start + 50_000);
       }
     },
-    send: async () => Date.now(),
-    react: async () => {},
-    deleteForEveryone: async () => {},
     async deleteAttachment(id) {
       deleted.push(id);
     }

@@ -7,7 +7,7 @@ import type { IncomingDeletion } from '../signal/gateway.ts';
 import { execute, type Database } from '../storage/database.ts';
 import { messageFingerprint } from './fingerprints.ts';
 import { findMessage, findMessageId } from './messages.ts';
-import { requireOwnChat, throughSignal } from './outgoing.ts';
+import { requireOwnChat, sendToChat } from './outgoing.ts';
 import { publish } from './publish.ts';
 import { removeWithFiles } from './removal.ts';
 
@@ -38,8 +38,8 @@ export async function deleteForEveryone(
   const messageId = findMessageId(context.database, userId, fingerprint);
   if (!messageId) throw new RequestError('not_found');
   if (sentAt < Date.now() - remoteDeletionPeriod) throw new RequestError('too_late');
-  await throughSignal(context, userId, (number) =>
-    context.signal.deleteForEveryone(number, address, sentAt)
+  await sendToChat(context, userId, { id: chatId, address }, (accountId) =>
+    context.signal.deleteForEveryone(accountId, address, sentAt)
   );
   await replaceByNote(context, userId, messageId, undefined);
 }
@@ -73,6 +73,6 @@ function replaceContent(
     const sql = `DELETE FROM ${table} WHERE message_id = ? AND user_id = ?`;
     execute(database, sql, messageId, userId);
   }
-  const sql = 'UPDATE messages SET sealed = ? WHERE id = ? AND user_id = ?';
+  const sql = 'UPDATE messages SET sealed = ?, sealed_edit = NULL WHERE id = ? AND user_id = ?';
   execute(database, sql, sealed, messageId, userId);
 }

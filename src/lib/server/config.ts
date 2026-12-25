@@ -32,6 +32,8 @@ const configSchema = z.object({
     ),
   DATA_DIR: z.string().min(1).default('/data'),
   MASTER_KEY_FILE: z.string().min(1).default('/run/secrets/master_key'),
+  /** Empty means that the app works with invented accounts and messages only. */
+  SIGNAL_API_URL: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]).default(''),
   STORAGE_PER_USER_GB: z.coerce.number().positive().max(10_000).default(20),
   TRUSTED_PROXIES: z
     .string()
@@ -43,6 +45,8 @@ export interface Config {
   readonly origin: string;
   readonly dataDirectory: string;
   readonly masterKeyFile: string;
+  /** Address of signal-cli-rest-api. Undefined for a demo server. */
+  readonly signalApiUrl: string | undefined;
   /** Maximum size of all attachments of one user together, in bytes. */
   readonly storagePerUser: number;
   readonly trustedProxies: TrustedProxies;
@@ -58,6 +62,7 @@ function toConfig(settings: z.infer<typeof configSchema>): Config {
     origin: settings.ORIGIN,
     dataDirectory: settings.DATA_DIR,
     masterKeyFile: settings.MASTER_KEY_FILE,
+    signalApiUrl: settings.SIGNAL_API_URL || undefined,
     storagePerUser: settings.STORAGE_PER_USER_GB * 1024 ** 3,
     trustedProxies: new TrustedProxies(settings.TRUSTED_PROXIES)
   };

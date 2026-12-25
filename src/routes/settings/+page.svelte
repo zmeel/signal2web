@@ -3,6 +3,7 @@
   import ActivityList from '#lib/components/ActivityList.svelte';
   import PasskeySettings from './PasskeySettings.svelte';
   import SessionSettings from './SessionSettings.svelte';
+  import SignalSettings from './SignalSettings.svelte';
   import ThemeSettings from './ThemeSettings.svelte';
   import UnlockSettings from './UnlockSettings.svelte';
   import type { PageProps } from './$types';
@@ -11,6 +12,7 @@
 </script>
 
 <AppPage title="Settings">
+  <SignalSettings />
   <PasskeySettings passkeys={data.passkeys} />
   <UnlockSettings />
   <ThemeSettings />

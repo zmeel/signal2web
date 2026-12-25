@@ -4,9 +4,9 @@
   import type { MessageSearch } from '#lib/client/messages/message-search.svelte.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { Selection } from '#lib/client/messages/selection.svelte.ts';
+  import AccountPanel from '#lib/components/signal/AccountPanel.svelte';
   import ChatActions from './ChatActions.svelte';
   import ChatList from './ChatList.svelte';
-  import DemoControls from './DemoControls.svelte';
   import IconButton from './IconButton.svelte';
   import SearchResults from './SearchResults.svelte';
   import SelectionBar from './SelectionBar.svelte';
@@ -18,9 +18,11 @@
     onselect: (chatId: string, message?: Message) => void;
     onopenarchive: () => void;
     onshortcuts: () => void;
+    onnewchat: () => void;
   }
 
-  let { mailbox, search, selectedId, onselect, onopenarchive, onshortcuts }: Props = $props();
+  let { mailbox, search, selectedId, onselect, onopenarchive, onshortcuts, onnewchat }: Props =
+    $props();
 
   const selection = new Selection();
   let query = $state('');
@@ -64,6 +66,7 @@
   <div class="top">
     <h1>{showsArchive ? 'Archive' : 'Chats'}</h1>
     <span class="tools">
+      <IconButton icon="new" label="New chat" onclick={onnewchat} />
       <IconButton
         icon="select"
         label="Select chats"
@@ -115,7 +118,7 @@
       />
     </SelectionBar>
   {:else}
-    <DemoControls {mailbox} onremoved={() => (query = '')} />
+    <AccountPanel {mailbox} onremoved={() => (query = '')} />
   {/if}
 </div>
 
