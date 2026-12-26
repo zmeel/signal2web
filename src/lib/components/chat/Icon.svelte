@@ -9,12 +9,14 @@
     delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
     keyboard: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8',
     new: 'M12 5v14M5 12h14',
+    pin: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6',
     react: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
     reply: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6',
     restore: 'M3 5h18v4H3zM5 9v10h14V9M12 17v-5m-2.5 2.2L12 11.7l2.5 2.5',
     select: 'M4 4h16v16H4zM8 12l3 3 5-6',
     send: 'M4 12 20 4l-5 16-3.5-6.5zM11.5 13.5 20 4',
-    timer: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l2.5 2M9 2h6'
+    timer: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l2.5 2M9 2h6',
+    unpin: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6M4 4l16 16'
   } as const;
 
   export type IconName = keyof typeof shapes;

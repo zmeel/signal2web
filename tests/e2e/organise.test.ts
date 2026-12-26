@@ -1,5 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { chatButton, message, messageField, openChat, openDemo, send } from './support/chats.ts';
+import {
+  chatButton,
+  message,
+  messageField,
+  openChat,
+  openDemo,
+  send,
+  unlockAgain
+} from './support/chats.ts';
 import { expect, test } from './support/test.ts';
 
 function checkbox(target: Locator): Locator {
@@ -50,6 +58,42 @@ test('archives several chats at once and restores them', async ({ page }) => {
   await page.getByRole('button', { name: 'Select all shown' }).click();
   await selectionBar(page, 'Selected chats')('Restore').click();
   await expect(page.getByText('There are no archived chats.')).toBeVisible();
+});
+
+function titles(page: Page): Promise<string[]> {
+  return page.getByRole('list', { name: 'Chats' }).locator('strong').allInnerTexts();
+}
+
+test('pins chats to the top, and keeps them there', async ({ page }) => {
+  await openDemo(page);
+  const before = await titles(page);
+  expect(before.at(-1)).toBe('Book club');
+  await page.getByRole('button', { name: 'Select chats' }).click();
+  await chatButton(page, 'Book club').click();
+  await selectionBar(page, 'Selected chats')('Pin').click();
+  const pinned = ['Book club', ...before.slice(0, -1)];
+  await expect.poll(() => titles(page)).toEqual(pinned);
+  await expect(chatButton(page, 'Book club')).toContainText('pinned');
+  // A new message elsewhere does not take its place.
+  await page.getByRole('button', { name: 'Receive a demo message' }).click();
+  await expect(chatButton(page, 'Mira Demo')).toContainText('This message just arrived.');
+  expect((await titles(page))[0]).toBe('Book club');
+  await unlockAgain(page);
+  await expect.poll(async () => (await titles(page))[0]).toBe('Book club');
+  await page.getByRole('button', { name: 'Select chats' }).click();
+  await chatButton(page, 'Book club').click();
+  await selectionBar(page, 'Selected chats')('Unpin').click();
+  await expect.poll(async () => (await titles(page)).at(-1)).toBe('Book club');
+});
+
+test('pins an open chat without closing it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'On a phone, this is only possible in the list');
+  await openDemo(page);
+  await openChat(page, 'Book club');
+  await page.getByRole('button', { name: 'Pin chat', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unpin chat' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Book club' })).toBeVisible();
+  expect((await titles(page))[0]).toBe('Book club');
 });
 
 test('deletes chats only after confirming', async ({ page }) => {

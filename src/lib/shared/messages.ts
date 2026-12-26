@@ -75,6 +75,8 @@ export interface SealedChat {
   readonly lastMessageAt: number;
   readonly unread: number;
   readonly isArchived: boolean;
+  /** Stays at the top of the list. */
+  readonly isPinned: boolean;
   /** How long new messages exist, in seconds, if they disappear. */
   readonly expiresIn: number | null;
   /** The contact has a new encryption key that the user has not accepted yet. */
@@ -163,7 +165,7 @@ export interface ReadMessage {
 export const formerGroupPrefix = 'group.former.';
 /** Signal's limit for deleting a message for everyone. */
 export const remoteDeletionPeriod = 24 * 60 * 60 * 1000;
-/** How many chats or messages one request can archive or delete. */
+/** How many chats or messages one request can archive, pin or delete. */
 export const maximumBulkSize = 500;
 /** How many messages are confirmed as read at once. */
 export const maximumReadMessages = 100;

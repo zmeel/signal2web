@@ -14,6 +14,7 @@ export interface Chat extends ChatDetails {
   readonly lastMessageAt: number;
   readonly unread: number;
   readonly isArchived: boolean;
+  readonly isPinned: boolean;
   readonly expiresIn: number | null;
   readonly hasNewIdentity: boolean;
   readonly latest: Message | undefined;
@@ -43,9 +44,9 @@ function requireSame(expected: string, actual: string): void {
 export async function openChat(chat: SealedChat, keyPair: KeyPair): Promise<Chat> {
   const details = await open<ChatDetails>(chat.sealed, keyPair);
   requireSame(chat.id, details.chatId);
-  const { lastMessageAt, unread, isArchived, expiresIn, hasNewIdentity } = chat;
+  const { lastMessageAt, unread, isArchived, isPinned, expiresIn, hasNewIdentity } = chat;
   const latest = chat.latest ? await openMessage(chat.latest, keyPair) : undefined;
-  const state = { lastMessageAt, unread, isArchived, expiresIn, hasNewIdentity };
+  const state = { lastMessageAt, unread, isArchived, isPinned, expiresIn, hasNewIdentity };
   return { ...details, ...state, latest };
 }
 

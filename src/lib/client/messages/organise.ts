@@ -22,6 +22,16 @@ export function setArchived(
   return inParts(ids, (part) => callApi('POST', `/api/${kind}/archive`, { ids: part, isArchived }));
 }
 
+export function setPinned(ids: readonly string[], isPinned: boolean): Promise<void> {
+  return inParts(ids, (part) => callApi('POST', '/api/chats/pin', { ids: part, isPinned }));
+}
+
+/** The order of the list, as the server also uses: pinned chats first, then by activity. */
+export function compareChats(one: Chat, other: Chat): number {
+  const byPin = Number(other.isPinned) - Number(one.isPinned);
+  return byPin || other.lastMessageAt - one.lastMessageAt;
+}
+
 /** Permanently deletes from this server only. */
 export function deleteHere(kind: Kind, ids: readonly string[]): Promise<void> {
   return inParts(ids, (part) => callApi('POST', `/api/${kind}/delete`, { ids: part }));

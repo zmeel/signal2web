@@ -10,7 +10,7 @@
     ['↑ and ↓ on a message', 'Previous or next message'],
     ['R on a message', 'Reply'],
     ['E on a message', 'React with an emoji'],
-    ['X on a chat or message', 'Select, to archive or delete several'],
+    ['X on a chat or message', 'Select, to pin, archive or delete several'],
     ['Delete on a message', 'Ask how to delete it'],
     ['Esc', 'Back to the message field, or cancel'],
     ['Ctrl+/', 'Show this list']

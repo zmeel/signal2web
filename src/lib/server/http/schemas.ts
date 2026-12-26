@@ -172,6 +172,7 @@ export const linkingConfirmation = z.object({
 const ids = z.array(id).min(1).max(maximumBulkSize);
 export const deletion = z.object({ ids });
 export const archiving = z.object({ ids, isArchived: z.boolean() });
+export const pinning = z.object({ ids, isPinned: z.boolean() });
 export const remoteDeletion = z.object({ address, sentAt: timestamp });
 
 /** Sealing adds 48 bytes, so anything shorter was not sealed. */

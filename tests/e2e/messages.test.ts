@@ -1,14 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { enrol } from './support/accounts.ts';
-import { chatButton, message, openChat, openDemo } from './support/chats.ts';
+import { chatButton, message, openChat, openDemo, unlockAgain } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
-
-async function unlockAgain(page: Page): Promise<void> {
-  await page.reload();
-  await page.getByRole('button', { name: 'Unlock with passkey' }).click();
-}
 
 test('shows messages and saves an attachment', async ({ page }) => {
   await openDemo(page);
