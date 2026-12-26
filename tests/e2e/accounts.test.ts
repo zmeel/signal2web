@@ -156,9 +156,10 @@ test('cannot remove the only passkey', async ({ page }) => {
 test('adds a passkey on this device that unlocks, after confirming with the old one', async ({
   page
 }) => {
-  await enrol(page, createInviteOnServer('admin'), { hasPrf: false, passphrase, transport: 'usb' });
+  const device = { hasPrf: false, passphrase, transport: 'usb' } as const;
+  const { name } = await enrol(page, createInviteOnServer('admin'), device);
   await page.getByRole('link', { name: 'Settings' }).click();
-  forgetRecentSignIns();
+  forgetRecentSignIns(name);
   await page.getByLabel('Name for a new passkey').fill('My laptop');
   await page.getByRole('button', { name: 'Add on this device' }).click();
   await page.getByRole('button', { name: 'Confirm with an existing passkey' }).click();
