@@ -3,9 +3,11 @@ import { enrol, uniqueName } from './support/accounts.ts';
 import { createInviteOnServer, forgetRecentSignIns } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
-async function openUsersPage(page: Page): Promise<void> {
-  await enrol(page, createInviteOnServer('admin'), { name: uniqueName('Admin') });
+/** Returns the name of the administrator. */
+async function openUsersPage(page: Page): Promise<string> {
+  const { name } = await enrol(page, createInviteOnServer('admin'), { name: uniqueName('Admin') });
   await page.getByRole('link', { name: 'Users' }).click();
+  return name;
 }
 
 async function inviteUser(page: Page): Promise<string> {
@@ -42,8 +44,7 @@ test('a reset user can only start again without the old messages', async ({ page
 });
 
 test('sensitive actions ask for the passkey again after a while', async ({ page }) => {
-  await openUsersPage(page);
-  forgetRecentSignIns();
+  forgetRecentSignIns(await openUsersPage(page));
   const confirmation = page.waitForResponse('/api/account/reauthenticate');
   await inviteUser(page);
   expect((await confirmation).ok()).toBe(true);

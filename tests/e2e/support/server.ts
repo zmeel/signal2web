@@ -20,9 +20,14 @@ export function createInviteOnLinkedServer(...command: string[]): string {
   return runNode('linked-app', 'src/cli/create-invite.ts', ...command);
 }
 
-/** Pretends that everyone signed in long ago, instead of waiting ten minutes. */
-export function forgetRecentSignIns(): void {
-  const sql = 'UPDATE sessions SET authenticated_at = 0';
-  const script = `new (require('node:sqlite').DatabaseSync)('/data/signal2web.db', { timeout: 5000 }).exec('${sql}')`;
-  runNode('app', '-e', script);
+/**
+ * Pretends that this user signed in long ago, instead of waiting ten minutes. Only this
+ * user, because other tests run at the same time on the same server.
+ */
+export function forgetRecentSignIns(name: string): void {
+  const sql = `UPDATE sessions SET authenticated_at = 0
+    WHERE user_id = (SELECT id FROM users WHERE name = ?)`;
+  const script = `new (require('node:sqlite').DatabaseSync)('/data/signal2web.db', { timeout: 5000 })
+    .prepare(process.argv[1]).run(process.argv[2])`;
+  runNode('app', '-e', script, sql, name);
 }

@@ -61,6 +61,18 @@ is_healthy || fail 'the app does not run after restoring'
 [ "$(stat --format '%u %a' "$DATA_ROOT/app-data")" = '10001 700' ] || fail 'wrong owner'
 [ -n "$(find "$DATA_ROOT" -path '*before-restored*' -name marker)" ] || fail 'old data is gone'
 
+# Stands in for Docker, and refuses to start the containers the first time.
+mkdir "$work/bin"
+cat >"$work/bin/docker" <<END
+#!/bin/sh
+if [ "\$*" = 'compose start' ] && mkdir '$work/refused' 2>/dev/null; then exit 1; fi
+exec '$(command -v docker)' "\$@"
+END
+chmod +x "$work/bin/docker"
+PATH="$work/bin:$PATH" ./scripts/backup.sh "$work/backups"
+[ -d "$work/refused" ] || fail 'the first start was not refused'
+is_healthy || fail 'the app stays off when starting fails once'
+
 for _ in 1 2; do
   sleep 1
   ./scripts/backup.sh "$work/backups" 2
