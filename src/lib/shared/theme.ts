@@ -7,6 +7,7 @@ export const themes = [
   'terminal-white',
   'home-computer',
   'field-guide',
+  'field-glass',
   'liquid-glass'
 ] as const;
 export type Theme = (typeof themes)[number];

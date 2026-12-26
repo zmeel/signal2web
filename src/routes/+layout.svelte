@@ -1,6 +1,9 @@
 <script lang="ts">
   import '../app.css';
   import '../styles/field-guide.css';
+  // Before the styles that build on it.
+  import '../styles/glass.css';
+  import '../styles/field-glass.css';
   import '../styles/home-computer.css';
   import '../styles/liquid-glass.css';
   import '../styles/square-corners.css';

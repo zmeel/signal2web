@@ -10,6 +10,7 @@ for (const [name, colour] of [
   ['Terminal, white', 'rgb(232, 238, 238)'],
   ['Blue home computer', 'rgb(211, 204, 255)'],
   ['Field guide', 'rgb(17, 17, 14)'],
+  ['Field glass', 'rgb(17, 17, 14)'],
   ['Liquid Glass', 'rgb(15, 27, 42)']
 ] as const) {
   test(`the style "${name}" is remembered and readable`, async ({ page }) => {
@@ -41,15 +42,37 @@ test('the fonts of the style "Field guide" are allowed and load', async ({ page 
   await expect.poll(loaded).toEqual(expect.arrayContaining(['Bricolage Grotesque', 'Newsreader']));
 });
 
-async function openGlass(page: Page, colorScheme: 'light' | 'dark'): Promise<void> {
+type GlassLook = readonly [theme: 'liquid-glass' | 'field-glass', colorScheme: 'light' | 'dark'];
+
+const glassLooks: GlassLook[] = [
+  ['liquid-glass', 'light'],
+  ['liquid-glass', 'dark'],
+  ['field-glass', 'light'],
+  ['field-glass', 'dark']
+];
+
+async function openGlass(page: Page, [theme, colorScheme]: GlassLook): Promise<void> {
   await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
   await openDemo(page);
-  await page.evaluate(() => (document.documentElement.dataset['theme'] = 'liquid-glass'));
+  await page.evaluate((name) => (document.documentElement.dataset['theme'] = name), theme);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`messages under glass leave it readable in ${colorScheme} colours`, async ({ page }) => {
-    await openGlass(page, colorScheme);
+for (const [theme, colour] of [
+  ['liquid-glass', 'rgb(247, 250, 253)'],
+  ['field-glass', 'rgb(255, 255, 255)']
+] as const) {
+  test(`${theme} has solid panes for who wants more contrast`, async ({ page }) => {
+    await openGlass(page, [theme, 'light']);
+    const list = page.locator('.sidebar');
+    await expect(list).not.toHaveCSS('background-color', colour);
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(list).toHaveCSS('background-color', colour);
+  });
+}
+
+for (const look of glassLooks) {
+  test(`messages under glass leave it readable in ${look.join(', ')}`, async ({ page }) => {
+    await openGlass(page, look);
     await expectReadable(page);
     await openChat(page, 'Weekend hikers');
     await send(page, 'I will take the early train, and wait at the kiosk. '.repeat(12).trim());
@@ -60,8 +83,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 
-  test(`other text on glass is readable in ${colorScheme} colours`, async ({ page, isMobile }) => {
-    await openGlass(page, colorScheme);
+  test(`other text on glass is readable in ${look.join(', ')}`, async ({ page, isMobile }) => {
+    await openGlass(page, look);
     await openChat(page, 'Weekend hikers');
     await page.getByRole('button', { name: 'Select messages' }).click();
     await page.getByRole('checkbox').last().check();

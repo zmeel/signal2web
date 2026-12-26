@@ -45,7 +45,8 @@ test('the server sends only sealed content', async ({ page }) => {
     return Promise.all(paths.map(async (path) => (await fetch(path)).text()));
   });
   expect(bodies.join()).toContain('sealed');
-  expect(bodies.join()).not.toMatch(/Mira|hikers|Chocolate|packing|👍/);
+  // A short word can appear in sealed content by chance, but one with a space cannot.
+  expect(bodies.join()).not.toMatch(/Mira Demo|Weekend hikers|Chocolate is|packing list|👍/);
 });
 
 /** Collects addresses under which this page fetches private data. */
