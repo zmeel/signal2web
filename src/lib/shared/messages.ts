@@ -101,8 +101,8 @@ export interface SealedMessage {
 
 export interface MessagePage {
   readonly messages: readonly SealedMessage[];
-  /** Pass this on to get the next, older page. */
-  readonly older: string | null;
+  /** Where the next page in the same direction starts. Null at the last one. */
+  readonly next: string | null;
 }
 
 /** Sent to open pages: whatever is new or changed, and the IDs of what is gone. */

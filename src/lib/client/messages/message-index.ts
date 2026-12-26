@@ -46,10 +46,4 @@ export class MessageIndex {
     const messages = matches.map(({ message }) => message).toSorted(byNewest);
     return messages.slice(0, maximumResults);
   }
-
-  /** The messages of a source from the newest back to the given one, newest first. */
-  backTo({ sentAt }: Message, includes: (message: Message) => boolean): Message[] {
-    const all = [...this.#entries.values()].map(({ message }) => message);
-    return all.filter((one) => one.sentAt >= sentAt && includes(one)).toSorted(byNewest);
-  }
 }

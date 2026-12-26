@@ -8,7 +8,14 @@ const retryDelay = 5000;
 
 export interface OpenedPage {
   readonly messages: readonly Message[];
-  readonly older: string | null;
+  readonly next: string | null;
+}
+
+/** Older messages come before a position, and newer ones after it. */
+export type Direction = 'before' | 'after';
+
+export function positionOf({ sentAt, messageId }: Message): string {
+  return `${sentAt}.${messageId}`;
 }
 
 export interface MailboxListener {
@@ -50,11 +57,16 @@ export class Mailbox {
     this.isLoaded = true;
   }
 
-  async loadPage(path: string, before: string | null): Promise<OpenedPage> {
-    const query = before ? `${path.includes('?') ? '&' : '?'}before=${before}` : '';
-    const { messages, older } = await callApi<MessagePage>('GET', `${path}${query}`);
+  /** Without a position, this gives the newest messages. */
+  async loadPage(
+    path: string,
+    position: string | null,
+    direction: Direction = 'before'
+  ): Promise<OpenedPage> {
+    const query = position ? `${path.includes('?') ? '&' : '?'}${direction}=${position}` : '';
+    const { messages, next } = await callApi<MessagePage>('GET', `${path}${query}`);
     const opened = await Promise.all(messages.map((one) => openMessage(one, this.#keyPair)));
-    return { messages: opened, older };
+    return { messages: opened, next };
   }
 
   find(chatId: string | undefined): Chat | undefined {

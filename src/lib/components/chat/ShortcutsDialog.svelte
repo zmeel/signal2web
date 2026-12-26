@@ -12,6 +12,7 @@
     ['E on a message', 'React with an emoji'],
     ['X on a chat or message', 'Select, to pin, archive or delete several'],
     ['Delete on a message', 'Ask how to delete it'],
+    ['← and → in an opened picture', 'Newer or older picture'],
     ['Esc', 'Back to the message field, or cancel'],
     ['Ctrl+/', 'Show this list']
   ] as const;

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   act,
   chatButton,
@@ -146,13 +147,58 @@ test('sends files, and shows only pictures inside the page', async ({ page }) =>
   await expect(page.getByRole('img', { name: 'fake.png' })).toHaveCount(0);
 });
 
+async function scrollTo(page: Page, top: number): Promise<void> {
+  const scroller = page.getByTestId('messages');
+  // Shows that the user takes over from the search result.
+  await scroller.dispatchEvent('wheel');
+  await scroller.evaluate((element, position) => element.scrollTo(0, position), top);
+}
+
 test('searches all messages and opens the place of a result', async ({ page }) => {
   await openDemo(page);
   await page.getByRole('searchbox').fill('TRAIN chapter 1');
   await expect(page.getByText(/\d+ messages found/)).toBeVisible();
   const results = page.getByRole('list', { name: 'Found messages' });
   await results.getByRole('button').last().click();
-  await expect(message(page, 'I finished chapter 1 on the train.')).toBeInViewport();
+  const found = message(page, 'I finished chapter 1 on the train.');
+  await expect(found).toBeInViewport();
+  // Goes on to the newest message, without jumping past anything.
+  const scroller = page.getByTestId('messages');
+  await expect(message(page, 'quote from chapter 40?')).toHaveCount(0);
+  // Shows that the user takes over from the search result.
+  await scroller.dispatchEvent('wheel');
+  await expect(async () => {
+    await scroller.evaluate((element) => element.scrollBy(0, 5000));
+    await expect(message(page, 'quote from chapter 40?')).toBeInViewport({ timeout: 100 });
+  }).toPass();
+  await expect(page.getByRole('article')).toHaveCount(160);
+});
+
+/** Waits until newer messages are requested, and keeps them back until they are released. */
+function holdNextPage(page: Page): Promise<{ release: () => Promise<void> }> {
+  return new Promise((resolve) => {
+    void page.route(/messages\?after=/, (route) => resolve({ release: () => route.continue() }), {
+      times: 1
+    });
+  });
+}
+
+test('keeps the reading position while newer messages are added', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('searchbox').fill('TRAIN chapter 10');
+  await page.getByRole('list', { name: 'Found messages' }).getByRole('button').last().click();
+  await expect(message(page, 'I finished chapter 10 on the train.')).toBeFocused();
+  const text = (await page.getByRole('article').last().getAttribute('aria-label')) ?? '';
+  const edge = page.getByRole('article', { name: text });
+  const route = holdNextPage(page);
+  await scrollTo(page, 0);
+  const { release } = await route;
+  // Somebody can go on scrolling while the messages are on their way.
+  await scrollTo(page, -100);
+  const place = await edge.boundingBox();
+  await release();
+  await expect(page.getByRole('article').last()).not.toHaveAccessibleName(text);
+  await expect.poll(async () => (await edge.boundingBox())?.y).toBeCloseTo(place?.y ?? 0, 0);
 });
 
 test('loads older messages while scrolling up', async ({ page }) => {

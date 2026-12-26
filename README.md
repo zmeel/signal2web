@@ -39,6 +39,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Chats and groups, with replies, reactions, links and attachments
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
+- See all pictures, videos, files and links of a chat together, sorted by month
 - Import older messages from an export that you make in Signal
 - Pin chats, so they stay at the top of the list
 - Archive, restore or delete messages and whole chats, one or many at once

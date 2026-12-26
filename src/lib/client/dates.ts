@@ -7,10 +7,15 @@ export function formatMoment(timestamp: number): string {
 const time = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const mediumDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
+const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 const longDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full' });
 
 export function formatTime(timestamp: number): string {
   return time.format(timestamp);
+}
+
+export function formatMonth(timestamp: number): string {
+  return month.format(timestamp);
 }
 
 function daysAgo(timestamp: number): number {

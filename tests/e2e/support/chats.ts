@@ -37,6 +37,15 @@ export async function send(page: Page, text: string): Promise<void> {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
+export async function openShared(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Media, files and links' }).click();
+  await expect(page.getByRole('heading', { name: 'Media, files and links' })).toBeVisible();
+}
+
+export function mediaTiles(page: Page): Locator {
+  return page.getByRole('button', { name: /^(Picture|Video) from/ });
+}
+
 /** A touch screen shows the buttons of a message after a tap on it. */
 export async function act(target: Locator, action: 'Reply' | 'React' | 'Select'): Promise<void> {
   const button = target.getByRole('button', { name: action });

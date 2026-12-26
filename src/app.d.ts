@@ -18,6 +18,8 @@ declare global {
       /** The opened chat. Not in the address, where a proxy could log it. */
       chatId?: string;
       showsArchivedMessages?: boolean;
+      /** The media, files and links of the opened chat, one step after the chat itself. */
+      showsShared?: boolean;
     }
 
     interface Error {

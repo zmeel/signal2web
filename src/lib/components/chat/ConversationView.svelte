@@ -21,12 +21,13 @@
   interface Props {
     mailbox: Mailbox;
     chat: Chat;
-    /** Set when coming from a search result: that message last, newer ones before it. */
-    startFrom: readonly Message[];
+    /** The message to go to, such as a search result. */
+    startFrom: Message | undefined;
     onback: () => void;
+    onopenshared: () => void;
   }
 
-  let { mailbox, chat, startFrom, onback }: Props = $props();
+  let { mailbox, chat, startFrom, onback, onopenshared }: Props = $props();
 
   // Another chat gets a new component, so these never have to change.
   const { conversation, start } = (() => ({
@@ -66,8 +67,7 @@
   async function open() {
     await conversation.startFrom(start);
     await tick();
-    const target = start.at(-1);
-    if (target) return feed.goTo(target.messageId, { highlights: true });
+    if (start) return feed.goTo(start.messageId, { highlights: true });
     focusComposer();
   }
 
@@ -88,9 +88,9 @@
     messageActions?.askDeletion();
   }
 
-  const unreadUntil = $derived(
-    conversation.isLoaded && chat.unread > 0 ? chat.lastMessageAt : undefined
-  );
+  /** The newest messages are not on the screen yet when starting further back. */
+  const showsNewest = $derived(conversation.isLoaded && !conversation.newer);
+  const unreadUntil = $derived(showsNewest && chat.unread > 0 ? chat.lastMessageAt : undefined);
 
   $effect(() => {
     if (!unreadUntil || visibility !== 'visible') return;
@@ -126,6 +126,7 @@
   ondrop={drop}
 >
   {#snippet actions()}
+    <IconButton icon="media" label="Media, files and links" onclick={onopenshared} />
     <IconButton
       icon="select"
       label="Select messages"

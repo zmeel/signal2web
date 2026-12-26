@@ -5,6 +5,8 @@ const limits = {
   address: { points: 600, duration: 60 },
   /** Everything by one signed-in user, whatever address it comes from. */
   account: { points: 600, duration: 60 },
+  /** Files that a signed-in user looks at; a page can show many pictures. */
+  attachments: { points: 3000, duration: 60 },
   /** Sign-in, invite and recovery steps from one address. */
   authentication: { points: 60, duration: 300 },
   /** Recovery codes are too long to guess; this mainly makes attempts stand out. */

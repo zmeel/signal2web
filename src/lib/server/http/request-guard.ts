@@ -50,13 +50,21 @@ function identifyClient(
   locals.session = token ? findSession(context.database, token) : undefined;
 }
 
-async function secondsToWait({ locals, route }: RequestEvent): Promise<number> {
+function rateLimitsFor({ locals, route }: RequestEvent): [RateLimit, string][] {
+  const user = locals.session?.user;
+  // On its own, so that looking through pictures does not get in the way of anything else.
+  if (user && route.id === '/api/attachments/[id]') return [['attachments', user.id]];
   const address = rateLimitKey(locals.clientAddress);
   const checks: [RateLimit, string][] = [['address', address]];
   if (route.id?.startsWith('/api/auth/')) checks.push(['authentication', address]);
   if (route.id?.startsWith('/api/auth/recovery/')) checks.push(['recovery', address]);
-  if (locals.session) checks.push(['account', locals.session.user.id]);
-  const { rateLimits } = locals.context;
+  if (user) checks.push(['account', user.id]);
+  return checks;
+}
+
+async function secondsToWait(event: RequestEvent): Promise<number> {
+  const { rateLimits } = event.locals.context;
+  const checks = rateLimitsFor(event);
   const waits = await Promise.all(checks.map((check) => rateLimits.secondsToWait(...check)));
   return Math.max(...waits);
 }

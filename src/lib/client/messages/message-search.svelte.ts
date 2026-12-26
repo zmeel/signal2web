@@ -1,4 +1,3 @@
-import { archivedMessages, messagesOf } from './conversation.svelte.ts';
 import type { Mailbox, MailboxListener } from './mailbox.svelte.ts';
 import { MessageIndex } from './message-index.ts';
 import type { Message } from './open-sealed.ts';
@@ -33,23 +32,17 @@ export class MessageSearch implements MailboxListener {
   }
 
   async #loadAll(): Promise<void> {
-    let older: string | null = null;
+    let position: string | null = null;
     do {
-      const page = await this.#mailbox.loadPage('/api/messages', older);
+      const page = await this.#mailbox.loadPage('/api/messages', position);
       this.#remember(page.messages);
-      older = page.older;
-    } while (older);
+      position = page.next;
+    } while (position);
     this.isComplete = true;
   }
 
   find(query: string): Message[] {
     return this.#version > 0 ? this.#index.find(query) : [];
-  }
-
-  /** Everything that has to be loaded to show the message in its own place. */
-  backTo(message: Message): Message[] {
-    const { includes } = message.isArchived ? archivedMessages : messagesOf(message.chatId);
-    return this.#index.backTo(message, includes);
   }
 
   onMessage = (message: Message): void => {

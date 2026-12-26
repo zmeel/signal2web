@@ -31,12 +31,22 @@ export interface PagePosition {
   readonly id: string;
 }
 
-export interface PageRequest {
+export interface MessageFilter {
   /** Leave out for the messages of all chats together. */
   readonly chatId?: string;
   /** Leave out for messages in and out of the archive together. */
   readonly isArchived?: boolean;
+}
+
+/** Without either of them, a page starts at the newest message. */
+export interface PageStart {
+  /** Continues with older messages. */
   readonly before?: PagePosition | undefined;
+  /** Continues with newer messages. */
+  readonly after?: PagePosition | undefined;
+}
+
+export interface PageRequest extends MessageFilter, PageStart {
   readonly size: number;
 }
 
@@ -58,24 +68,25 @@ function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
   };
 }
 
-/** Newest first. */
+/** Newest first, or oldest first when going on to newer messages. */
 export function listMessages(
   database: Database,
   userId: string,
-  { chatId, isArchived, before = start, size }: PageRequest
+  { chatId, isArchived, before = start, after, size }: PageRequest
 ): MessagePage {
+  const [from, comparison, order] = after ? [after, '>', 'ASC'] : [before, '<', 'DESC'];
   const inChat = chatId ? 'AND chat_id = ?' : '';
   const inArchive = isArchived === undefined ? '' : `AND is_archived = ${isArchived ? 1 : 0}`;
   const sql = `${selectMessages}
-               WHERE user_id = ? AND (sent_at, id) < (?, ?) ${inArchive} ${inChat}
-               ORDER BY sent_at DESC, id DESC LIMIT ?`;
-  const values = [userId, before.sentAt, before.id, ...(chatId ? [chatId] : []), size + 1];
+               WHERE user_id = ? AND (sent_at, id) ${comparison} (?, ?) ${inArchive} ${inChat}
+               ORDER BY sent_at ${order}, id ${order} LIMIT ?`;
+  const values = [userId, from.sentAt, from.id, ...(chatId ? [chatId] : []), size + 1];
   const rows = queryAll<MessageRow>(database, sql, ...values);
   const page = rows.slice(0, size);
   const last = page.at(-1);
   return {
     messages: page.map((row) => toSealedMessage(database, row)),
-    older: last && rows.length > size ? `${last.sent_at}.${last.id}` : null
+    next: last && rows.length > size ? `${last.sent_at}.${last.id}` : null
   };
 }
 

@@ -40,6 +40,7 @@
   }: Props = $props();
 
   let scroller: HTMLElement;
+  let content: HTMLElement;
   let chosenId = $state<string>();
   let openedId = $state<string>();
   let pickingId = $state<string>();
@@ -78,7 +79,20 @@
     await tick();
     const article = scroller.querySelector<HTMLElement>(`[data-id="${messageId}"]`);
     article?.focus({ preventScroll: true });
-    article?.scrollIntoView({ block: highlights ? 'center' : 'nearest' });
+    if (highlights && article) keepInMiddle(article);
+    else article?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Pictures around a message can still be loading, which moves it. Ends when the user acts. */
+  function keepInMiddle(article: HTMLElement) {
+    const observer = new ResizeObserver(() => {
+      if (highlightedId === article.dataset['id']) article.scrollIntoView({ block: 'center' });
+      else observer.disconnect();
+    });
+    observer.observe(content);
+    for (const action of ['wheel', 'pointerdown', 'touchmove', 'keydown']) {
+      scroller.addEventListener(action, () => observer.disconnect(), { once: true, passive: true });
+    }
   }
 
   export function focusCurrent(): void {
@@ -93,14 +107,36 @@
     if (await conversation.reach(messageId)) await goTo(messageId, { highlights: true });
   }
 
-  /** Loads more as soon as the top comes into view. */
-  function loadWhenVisible(button: HTMLElement) {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) void task.run(() => conversation.loadOlder());
-    });
-    observer.observe(button);
-    return () => observer.disconnect();
+  /** Keeps what is on the screen in place, because otherwise it would move up. */
+  async function loadNewer() {
+    const show = await conversation.loadNewer();
+    // Only now, because somebody can scroll while the messages are loading.
+    const article = scroller.querySelector<HTMLElement>('article:last-of-type');
+    const top = article?.getBoundingClientRect().top ?? 0;
+    show();
+    await tick();
+    scroller.scrollTop += (article?.getBoundingClientRect().top ?? 0) - top;
   }
+
+  /** The browser reports a little late, when going to a message can have moved everything. */
+  function isInView(button: HTMLElement): boolean {
+    const [place, view] = [button.getBoundingClientRect(), scroller.getBoundingClientRect()];
+    return place.bottom > view.top && place.top < view.bottom;
+  }
+
+  /** Loads more as soon as the first or last message comes into view. */
+  function whenVisible(load: () => Promise<void>) {
+    return (button: HTMLElement) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry?.isIntersecting && isInView(button)) void task.run(load);
+      });
+      observer.observe(button);
+      return () => observer.disconnect();
+    };
+  }
+
+  const loadsOlder = whenVisible(() => conversation.loadOlder());
+  const loadsNewer = whenVisible(loadNewer);
 
   function canAnswer(message: Message): boolean {
     return chat !== undefined && !isReadOnly && !message.isDeleted && !selection.isActive;
@@ -171,14 +207,14 @@
 </script>
 
 <div class="scroller" data-testid="messages" bind:this={scroller}>
-  <div class="content">
+  <div class="content" bind:this={content}>
     {#if conversation.older}
       {#key conversation.older}
         <button
-          class="older"
+          class="more"
           disabled={task.isRunning}
           onclick={() => task.run(() => conversation.loadOlder())}
-          {@attach loadWhenVisible}
+          {@attach loadsOlder}
         >
           Show older messages
         </button>
@@ -235,6 +271,18 @@
         </article>
       {/each}
     </div>
+    {#if conversation.newer}
+      {#key conversation.newer}
+        <button
+          class="more"
+          disabled={task.isRunning}
+          onclick={() => task.run(loadNewer)}
+          {@attach loadsNewer}
+        >
+          Show newer messages
+        </button>
+      {/key}
+    {/if}
   </div>
 </div>
 
@@ -300,9 +348,9 @@
     font-size: 0.8125rem;
   }
 
-  .older {
+  .more {
     display: block;
-    margin: 0 auto 0.5rem;
+    margin: 0.5rem auto;
   }
 
   @media (max-width: 48rem) {
