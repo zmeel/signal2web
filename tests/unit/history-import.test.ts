@@ -1,39 +1,12 @@
 import { expect, test } from 'vitest';
-import {
-  HistoryImporter,
-  type ImportTools
-} from '../../src/lib/client/history-import/history-importer.ts';
-import { surveyExport, type Contact } from '../../src/lib/client/history-import/overview.ts';
-import { SignalExport } from '../../src/lib/client/history-import/signal-export.ts';
 import { decryptFile } from '../../src/lib/client/messages/attachments.ts';
-import type { AppContext } from '../../src/lib/server/app-context.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import { queryAll } from '../../src/lib/server/storage/database.ts';
 import { readExportFolder } from '../support/export-folder.ts';
-import { addLinkedUser, createTestApp, type LinkedUser } from './support/app.ts';
-import { connect } from './support/history-import.ts';
+import { addLinkedUser, createTestApp } from './support/app.ts';
+import { hikers, nora, runImport } from './support/history-import.ts';
 import { incoming } from './support/incoming.ts';
 import { readBack } from './support/read-back.ts';
-
-const nora = { address: '11111111-aaaa-4aaa-8aaa-111111111111', name: 'Nora Quill' };
-const hikers = { kind: 'group', address: 'group.hikers', title: 'Weekend hikers' } as const;
-const contacts: Contact[] = [
-  { kind: 'direct', address: 'own-address', title: 'Note to Self' },
-  hikers
-];
-
-async function runImport(context: AppContext, user: LinkedUser) {
-  const source = await SignalExport.open(readExportFolder());
-  const overview = await surveyExport(source, contacts);
-  const chosen = overview.chats.map((chat) => {
-    return { ...chat, address: chat.address ?? chat.formerAddress };
-  });
-  const progress = { done: 0, added: 0, missingFiles: 0 };
-  const api = connect(context, user.id);
-  const tools: ImportTools = { publicKey: user.keyPair.publicKey, api, progress };
-  await new HistoryImporter({ source, overview, chosen }, tools).run();
-  return progress;
-}
 
 async function setUp(settings: Record<string, string> = {}) {
   const { context } = createTestApp(settings);
@@ -52,7 +25,7 @@ test('imports every chat, and nothing that is not a message', async () => {
     'Weekend hikers'
   ]);
   expect(messages).toHaveLength(16);
-  expect(progress).toEqual({ done: 16, added: 16, missingFiles: 1 });
+  expect(progress).toEqual({ done: 16, added: 16, addedFiles: 0, missingFiles: 1 });
 });
 
 test('puts messages in the chats that Signal uses from now on', async () => {
@@ -108,7 +81,7 @@ test('can be repeated without adding anything twice', async () => {
   const { context, user } = await setUp();
   await runImport(context, user);
   const again = await runImport(context, user);
-  expect(again).toEqual({ done: 16, added: 0, missingFiles: 0 });
+  expect(again).toEqual({ done: 16, added: 0, addedFiles: 0, missingFiles: 0 });
   const { chats, messages } = await readBack(context, user);
   expect([chats.length, messages.length]).toEqual([5, 16]);
 });
@@ -141,7 +114,7 @@ test('imports the messages even if there is no room for files', async () => {
   const { context, user } = await setUp();
   const config = { ...context.config, storagePerUser: 10 };
   const progress = await runImport({ ...context, config }, user);
-  expect(progress).toEqual({ done: 16, added: 16, missingFiles: 2 });
+  expect(progress).toEqual({ done: 16, added: 16, addedFiles: 0, missingFiles: 2 });
   const { messages } = await readBack(context, user);
   const files = messages.flatMap(({ attachments }) => attachments);
   expect(files.find(({ name }) => name === 'view.png')?.missing).toBe('storage_full');

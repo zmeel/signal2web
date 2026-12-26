@@ -1,4 +1,11 @@
-import type { ChatToImport, MessageImport, MessageLookup } from '#lib/shared/history-import.ts';
+import type {
+  ChatToImport,
+  MessageCompletion,
+  MessageImport,
+  MessageLookup,
+  StoredSelection
+} from '#lib/shared/history-import.ts';
+import type { SealedMessage } from '#lib/shared/messages.ts';
 import { ApiError, callApi, uploadFile, type ApiErrorCode } from '../api.ts';
 
 /** What the import needs from the server. */
@@ -8,6 +15,10 @@ export interface ImportApi {
   findKnown(chatId: string, lookup: MessageLookup): Promise<readonly (string | null)[]>;
   /** Returns how many messages were new. */
   store(chatId: string, messages: MessageImport): Promise<number>;
+  /** Leaves out what is gone in the meantime. */
+  readStored(chatId: string, selection: StoredSelection): Promise<readonly SealedMessage[]>;
+  /** Replaces messages, unless they changed after they were read. */
+  complete(chatId: string, messages: MessageCompletion): Promise<void>;
   /** Returns the ID of the file. */
   upload(encrypted: Blob): Promise<string>;
 }
@@ -55,6 +66,15 @@ export const importApi: ImportApi = {
     const path = `${root}/chats/${chatId}/messages`;
     const store = () => callApi<{ stored: number }>('POST', path, messages);
     return (await patiently(store)).stored;
+  },
+  async readStored(chatId, selection) {
+    const path = `${root}/chats/${chatId}/stored`;
+    const read = () => callApi<{ messages: SealedMessage[] }>('POST', path, selection);
+    return (await patiently(read)).messages;
+  },
+  async complete(chatId, messages) {
+    const path = `${root}/chats/${chatId}/completion`;
+    await patiently(() => callApi('POST', path, messages));
   },
   async upload(encrypted) {
     const upload = () => uploadFile<{ id: string }>(`${root}/files`, encrypted);

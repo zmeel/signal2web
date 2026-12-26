@@ -58,6 +58,64 @@ test('the uploaded file of somebody else cannot be attached', async () => {
   expect(ownsAttachment(context.database, bob.id, file)).toBe(false);
 });
 
+/** A stored message, with everything needed to replace it. */
+async function storeOne({ api, chatId }: Awaited<ReturnType<typeof setUp>>) {
+  const stored = oldMessage();
+  await api.alice.store(chatId, { address, messages: [stored] });
+  const { id } = stored;
+  const completed = { id, replaces: stored.sealed.slice(0, 43), sealed: sealed(), files: [] };
+  const read = async () => (await api.alice.readStored(chatId, { address, ids: [id] }))[0]?.sealed;
+  return { id, stored, completed, read };
+}
+
+test('nobody can read or complete the messages of somebody else', async () => {
+  const app = await setUp();
+  const { api, chat, chatId } = app;
+  const { id, stored, completed, read } = await storeOne(app);
+  const own = await api.bob.createChat({ ...chat, id: createId() });
+  const selection = { address, ids: [id] };
+  const completion = { address, messages: [completed] };
+  await expect(api.bob.readStored(chatId, selection)).rejects.toThrow('not_found');
+  await expect(api.bob.complete(chatId, completion)).rejects.toThrow('not_found');
+  // Through a chat of their own, the message does not exist.
+  expect(await api.bob.readStored(own, selection)).toEqual([]);
+  await api.bob.complete(own, completion);
+  expect(await read()).toBe(stored.sealed);
+});
+
+test('a message is only completed through its own chat', async () => {
+  const app = await setUp();
+  const { api, chat } = app;
+  const { id, stored, completed, read } = await storeOne(app);
+  const other = await api.alice.createChat({ ...chat, id: createId(), address: 'joost' });
+  expect(await api.alice.readStored(other, { address: 'joost', ids: [id] })).toEqual([]);
+  await api.alice.complete(other, { address: 'joost', messages: [completed] });
+  expect(await read()).toBe(stored.sealed);
+});
+
+test('a message is not completed with the file of somebody else', async () => {
+  const app = await setUp();
+  const { stored, completed, read } = await storeOne(app);
+  const file = await app.api.bob.upload(new Blob(['encrypted']));
+  const messages = [{ ...completed, files: [file] }];
+  const request = app.api.alice.complete(app.chatId, { address, messages });
+  await expect(request).rejects.toThrow('not_found');
+  expect(await read()).toBe(stored.sealed);
+});
+
+test('a message that changed in the meantime is left alone', async () => {
+  const app = await setUp();
+  const { completed, read } = await storeOne(app);
+  const complete = (changes: object) =>
+    app.api.alice.complete(app.chatId, { address, messages: [{ ...completed, ...changes }] });
+  await complete({});
+  expect(await read()).toBe(completed.sealed);
+  const file = await app.api.alice.upload(new Blob(['encrypted']));
+  await complete({ sealed: sealed(), files: [file] });
+  expect(await read()).toBe(completed.sealed);
+  expect(ownsAttachment(app.context.database, app.alice.id, file)).toBe(false);
+});
+
 test('messages cannot be put in a chat under another address', async () => {
   const { api, chatId } = await setUp();
   const request = { address: 'joost', messages: [oldMessage()] };

@@ -58,7 +58,10 @@
       In Signal, open <strong>Settings</strong>, <strong>Chats</strong> and
       <strong>Export chat history</strong>. Your phone usually has the longest history.
     </li>
-    <li>Include media if you want your photos and files. They cannot be added afterwards.</li>
+    <li>
+      Include media if you want your photos and files. Did you leave them out before? Import a new
+      export with media, and they are added to your messages.
+    </li>
     <li>If you exported on your phone, copy the whole folder to this computer.</li>
   </ol>
   <p>

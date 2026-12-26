@@ -6,21 +6,22 @@
   import { HistoryImporter, type ImportPlan } from '#lib/client/history-import/history-importer.ts';
   import { importApi } from '#lib/client/history-import/import-api.ts';
   import { ImportProgress } from '#lib/client/history-import/progress.svelte.ts';
+  import type { KeyPair } from '#lib/client/keys/key-pair.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
 
   interface Props {
     plan: ImportPlan;
-    publicKey: Uint8Array;
+    keyPair: KeyPair;
     onagain: () => void;
   }
 
-  let { plan, publicKey, onagain }: Props = $props();
+  let { plan, keyPair, onagain }: Props = $props();
 
   const progress = new ImportProgress();
   const task = new Task();
   // Another import gets a new component, so these never have to change.
-  const importer = (() => new HistoryImporter(plan, { publicKey, api: importApi, progress }))();
+  const importer = (() => new HistoryImporter(plan, { keyPair, api: importApi, progress }))();
   const total = (() => plan.chosen.reduce((sum, { messages }) => sum + messages, 0))();
   let state = $state<'running' | 'stopped' | 'finished'>('running');
 
@@ -59,6 +60,9 @@
   </h2>
   <progress aria-labelledby="run-title" value={progress.done} max={total}></progress>
   <p>{progress.done} of {count(total, 'message')} checked, {progress.added} added</p>
+  {#if progress.addedFiles > 0}
+    <p>{count(progress.addedFiles, 'missing file')} added to messages that were here already</p>
+  {/if}
   <div role="status" class="stack">
     {#if state === 'running'}
       <p>Keep this page open, and your computer awake. With many photos this can take hours.</p>

@@ -55,7 +55,8 @@
     <p>This export contains no messages that can be imported.</p>
   {:else}
     <p class="muted">
-      Messages that are here already are skipped. Disappearing messages are not part of an export.
+      Messages that are here already are not added again, but they get the photos and files that
+      they miss. Disappearing messages are not part of an export.
     </p>
     <div class="row">
       <button type="button" onclick={() => (chosen = chats.map(({ key }) => key))}>

@@ -20,3 +20,8 @@ export function readExportFolder(changes: Record<string, string> = {}): File[] {
       });
     });
 }
+
+/** The same export, made without choosing to include media. */
+export function readExportWithoutMedia(): File[] {
+  return readExportFolder().filter((file) => !file.webkitRelativePath.includes('/files/'));
+}
