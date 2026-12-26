@@ -89,9 +89,14 @@ test('a conversation can start at an old message and go on in both directions', 
   await conversation.onReconnect();
   expect(shown().slice(-5)).toEqual([2, 3, 4, 5, 6]);
   expect(shown()).not.toContain(7);
-  await conversation.loadNewer();
-  await conversation.loadNewer();
-  expect(conversation.newer).toBeNull();
+  (await conversation.loadNewer())();
+  const showLast = await conversation.loadNewer();
+  // Arrives after the server has answered, but before that is on the screen.
   conversation.onMessage(message(10));
-  expect(shown().slice(-5)).toEqual([6, 7, 8, 9, 10]);
+  // A change to an old message still comes with its own page.
+  if (conversation.older) conversation.onMessage(message(1));
+  showLast();
+  expect(conversation.newer).toBeNull();
+  conversation.onMessage(message(11));
+  expect(shown().slice(-6)).toEqual([6, 7, 8, 9, 10, 11]);
 });

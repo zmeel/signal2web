@@ -38,6 +38,8 @@ export class Conversation implements MailboxListener {
 
   readonly ids = $derived(this.messages.map(({ messageId }) => messageId));
 
+  /** Messages that arrived while newer ones were still being loaded. */
+  #arrived: readonly Message[] = [];
   readonly #mailbox: Mailbox;
   readonly #source: MessageSource;
 
@@ -66,13 +68,17 @@ export class Conversation implements MailboxListener {
     this.older = next;
   }
 
-  async loadNewer(): Promise<void> {
-    if (!this.newer) return;
+  /** Returns a function that shows them, so that the page can keep its place at that moment. */
+  async loadNewer(): Promise<() => void> {
+    if (!this.newer) return () => undefined;
+    this.#arrived = [];
     const { messages, next } = await this.#load(this.newer, 'after');
-    this.#add(messages);
-    this.newer = next;
-    // Something can have arrived just before new messages were followed again.
-    if (!next) this.#add((await this.#load(null)).messages);
+    return () => {
+      this.#add(messages);
+      this.newer = next;
+      // At the end of the chat, what arrived in the meantime comes right after it.
+      if (!next) this.#add(this.#arrived.filter((message) => !this.#isBeyond(message)));
+    };
   }
 
   /** Shows a message with what came before and after it, or else the newest messages. */
@@ -81,7 +87,8 @@ export class Conversation implements MailboxListener {
     this.#add([message]);
     this.older = positionOf(message);
     this.newer = positionOf(message);
-    await Promise.all([this.loadOlder(), this.loadNewer()]);
+    const [showNewer] = await Promise.all([this.loadNewer(), this.loadOlder()]);
+    showNewer();
     this.isLoaded = true;
   }
 
@@ -106,7 +113,10 @@ export class Conversation implements MailboxListener {
       return;
     }
     // A message that is not shown yet comes with its own page.
-    if (this.#isBeyond(message)) return;
+    if (this.#isBeyond(message)) {
+      this.#arrived = [...this.#arrived, message];
+      return;
+    }
     this.#add([message]);
   };
 
@@ -117,6 +127,7 @@ export class Conversation implements MailboxListener {
   }
 
   onRemoval = (isRemoved: (message: Message) => boolean): void => {
+    this.#arrived = this.#arrived.filter((message) => !isRemoved(message));
     if (!this.messages.some(isRemoved)) return;
     this.messages = this.messages.filter((message) => !isRemoved(message));
   };

@@ -109,18 +109,26 @@
 
   /** Keeps what is on the screen in place, because otherwise it would move up. */
   async function loadNewer() {
+    const show = await conversation.loadNewer();
+    // Only now, because somebody can scroll while the messages are loading.
     const article = scroller.querySelector<HTMLElement>('article:last-of-type');
     const top = article?.getBoundingClientRect().top ?? 0;
-    await conversation.loadNewer();
+    show();
     await tick();
     scroller.scrollTop += (article?.getBoundingClientRect().top ?? 0) - top;
+  }
+
+  /** The browser reports a little late, when going to a message can have moved everything. */
+  function isInView(button: HTMLElement): boolean {
+    const [place, view] = [button.getBoundingClientRect(), scroller.getBoundingClientRect()];
+    return place.bottom > view.top && place.top < view.bottom;
   }
 
   /** Loads more as soon as the first or last message comes into view. */
   function whenVisible(load: () => Promise<void>) {
     return (button: HTMLElement) => {
       const observer = new IntersectionObserver(([entry]) => {
-        if (entry?.isIntersecting) void task.run(load);
+        if (entry?.isIntersecting && isInView(button)) void task.run(load);
       });
       observer.observe(button);
       return () => observer.disconnect();
