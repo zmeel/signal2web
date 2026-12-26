@@ -26,7 +26,7 @@
 
   /* A phone needs all its height for the conversation, which has its own way back. */
   @media (max-width: 48rem) {
-    .app:has(:global(.has-chat)) > :global(header) {
+    .app:has(:global(.side.covered)) > :global(header) {
       display: none;
     }
   }
