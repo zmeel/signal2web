@@ -39,7 +39,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Warns you when the safety number of a contact changes
 - Notifications, if you want them, that never say who wrote or what
 - Disappearing messages disappear here too, including from the archive
-- Light and dark colours, or a style such as an old terminal, a home computer or a field guide,
+- Light and dark colours, or a style such as an old terminal, a home computer or a sheet of glass,
   on computers and phones
 - Works entirely with the keyboard; press `Ctrl+/` for an overview
 

@@ -1,5 +1,7 @@
+import type { Page } from '@playwright/test';
 import { expectAccessible } from './support/accessible.ts';
-import { message, openChat, openDemo } from './support/chats.ts';
+import { message, openChat, openDemo, send } from './support/chats.ts';
+import { expectReadable } from './support/readable.ts';
 import { expect, test } from './support/test.ts';
 
 for (const [name, colour] of [
@@ -7,7 +9,8 @@ for (const [name, colour] of [
   ['Terminal, amber', 'rgb(255, 176, 0)'],
   ['Terminal, white', 'rgb(232, 238, 238)'],
   ['Blue home computer', 'rgb(211, 204, 255)'],
-  ['Field guide', 'rgb(17, 17, 14)']
+  ['Field guide', 'rgb(17, 17, 14)'],
+  ['Liquid Glass', 'rgb(15, 27, 42)']
 ] as const) {
   test(`the style "${name}" is remembered and readable`, async ({ page }) => {
     await openDemo(page);
@@ -37,3 +40,40 @@ test('the fonts of the style "Field guide" are allowed and load', async ({ page 
     });
   await expect.poll(loaded).toEqual(expect.arrayContaining(['Bricolage Grotesque', 'Newsreader']));
 });
+
+async function openGlass(page: Page, colorScheme: 'light' | 'dark'): Promise<void> {
+  await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+  await openDemo(page);
+  await page.evaluate(() => (document.documentElement.dataset['theme'] = 'liquid-glass'));
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`messages under glass leave it readable in ${colorScheme} colours`, async ({ page }) => {
+    await openGlass(page, colorScheme);
+    await expectReadable(page);
+    await openChat(page, 'Weekend hikers');
+    await send(page, 'I will take the early train, and wait at the kiosk. '.repeat(12).trim());
+    await expect(message(page, 'automatic demo reply').first()).toBeVisible();
+    for (const distance of [0, -60, -120, -180, -240]) {
+      await page.getByTestId('messages').evaluate((feed, top) => feed.scrollTo(0, top), distance);
+      await expectReadable(page);
+    }
+  });
+
+  test(`other text on glass is readable in ${colorScheme} colours`, async ({ page, isMobile }) => {
+    await openGlass(page, colorScheme);
+    await openChat(page, 'Weekend hikers');
+    await page.getByRole('button', { name: 'Select messages' }).click();
+    await page.getByRole('checkbox').last().check();
+    await expectReadable(page);
+    await page.getByRole('button', { name: 'Delete…' }).click();
+    await expectReadable(page);
+    await page.keyboard.press('Escape');
+    if (isMobile) await page.goBack();
+    for (const name of ['Settings', 'Users']) {
+      await page.getByRole('link', { name }).click();
+      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      await expectReadable(page);
+    }
+  });
+}
