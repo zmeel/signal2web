@@ -12,6 +12,7 @@
     'terminal-white': 'Terminal, white',
     'home-computer': 'Blue home computer',
     'field-guide': 'Field guide',
+    'field-glass': 'Field glass',
     'liquid-glass': 'Liquid Glass'
   };
 

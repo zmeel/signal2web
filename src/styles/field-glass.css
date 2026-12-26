@@ -1,0 +1,88 @@
+/*
+ * The field guide seen through glass, in three layers: a map with contour lines, messages on
+ * paper, and glass for what stays in place. The shapes are in glass.css, and the letters in
+ * field-guide.css.
+ */
+:root[data-theme='field-glass'] {
+  --surface: light-dark(#fcf9f1, #11120e);
+  --raised: light-dark(#ffffff, #1b1a16);
+  --border: light-dark(rgb(40 34 12 / 0.2), rgb(236 231 216 / 0.13));
+  --control-border: light-dark(rgb(40 34 12 / 0.55), rgb(236 231 216 / 0.42));
+  --text: light-dark(#11110e, #ece7d8);
+  /* Darker than in the field guide, because it also lies on glass. */
+  --text-muted: light-dark(#3d3a2b, #b9b3a0);
+  --accent: light-dark(#9a2804, #ff8a63);
+  --on-accent: light-dark(#ffffff, #14100c);
+  --danger: light-dark(#a81c25, #ff9a9a);
+  --own: light-dark(#fde8dc, #3a1c11);
+  --highlight: light-dark(#fff1b8, #4a3f10);
+  --shade: light-dark(rgb(60 52 24 / 0.08), rgb(236 231 216 / 0.1));
+  /* Only for lines, because it is too light for text. */
+  --bright: light-dark(#f04a16, #ff5a2b);
+  --radius: 1.1rem;
+  --glass: light-dark(rgb(255 253 246 / 0.6), rgb(38 37 30 / 0.6));
+  --thick-glass: light-dark(rgb(255 253 246 / 0.72), rgb(38 37 30 / 0.76));
+  --dialog: var(--solid);
+  /* Light falls from the upper left, so that edge is the brightest. */
+  --rim:
+    inset 1.5px 1.5px 1px -0.5px light-dark(rgb(255 255 255 / 0.95), rgb(255 248 225 / 0.36)),
+    inset -1px -1px 1px -0.5px light-dark(rgb(255 255 255 / 0.7), rgb(255 248 225 / 0.14)),
+    0 0 0 1px light-dark(rgb(40 34 12 / 0.2), rgb(0 0 0 / 0.5));
+  --lift: 0 10px 30px light-dark(rgb(70 52 14 / 0.2), rgb(0 0 0 / 0.45));
+  --small-lift:
+    0 0 0 1px light-dark(rgb(70 52 14 / 0.1), transparent),
+    0 1px 3px light-dark(rgb(50 38 8 / 0.3), rgb(0 0 0 / 0.5));
+  --solid: light-dark(#ffffff, #1b1a16);
+  --solid-raised: var(--solid);
+  --sheen: transparent;
+  --field: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+  --active: light-dark(rgb(255 255 255 / 0.8), rgb(255 248 225 / 0.13));
+  --on-active: var(--text);
+  --backdrop: light-dark(rgb(20 18 8 / 0.28), rgb(0 0 0 / 0.5));
+}
+
+/* Both layers of the map are fixed, so that the messages move over it. */
+:root[data-theme='field-glass'] body::before,
+:root[data-theme='field-glass'] body::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+}
+
+:root[data-theme='field-glass'] body::before {
+  background:
+    radial-gradient(46rem 40rem at 2% 18%, light-dark(#f5f6ea, #2a4020), transparent 72%),
+    radial-gradient(44rem 34rem at 98% 2%, light-dark(#f1f5f2, #143f49), transparent 72%),
+    radial-gradient(46rem 38rem at 92% 100%, light-dark(#fcf2e8, #57270f), transparent 72%),
+    radial-gradient(40rem 32rem at 22% 104%, light-dark(#fbf5e4, #43350f), transparent 72%),
+    var(--surface);
+}
+
+:root[data-theme='field-glass'] body::after {
+  background: light-dark(rgb(98 72 24 / 0.29), rgb(236 222 180 / 0.15));
+  mask: url('./images/contours.svg') center / cover no-repeat;
+}
+
+/* Pages with settings lie on paper, like the messages. */
+:root[data-theme='field-glass'] .card {
+  --glass: var(--solid);
+  --rim: var(--small-lift);
+  --lift: 0 12px 32px light-dark(rgb(70 52 14 / 0.13), rgb(0 0 0 / 0.3));
+}
+
+/* A short orange line marks where you are. */
+:root[data-theme='field-glass'] :is(header nav a, .sidebar li > button)[aria-current] {
+  background:
+    linear-gradient(var(--bright), var(--bright)) 0.2rem 50% / 3px 1.1rem no-repeat,
+    var(--active);
+  box-shadow: var(--small-lift);
+}
+
+/* Without contour lines there is nothing behind the solid panes that distracts. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-theme='field-glass'] body::after {
+    content: none;
+  }
+}

@@ -38,7 +38,6 @@
   /* Only for lines, because it is too light for text. */
   --bright: light-dark(#f04a16, #ff5a2b);
   --radius: 0;
-  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
 }
 
 :root[data-theme='field-guide'] body::before {
@@ -50,7 +49,12 @@
   content: '';
 }
 
-:root[data-theme='field-guide'] h1 {
+/* The letters are also those of the style of glass. */
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) h1 {
   font-size: 1.9rem;
   font-weight: 750;
   font-stretch: 75%;
@@ -60,29 +64,29 @@
 }
 
 /* The name of a chat stays as its owner wrote it. */
-:root[data-theme='field-guide'] #pane-title {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) #pane-title {
   font-size: 1.35rem;
   letter-spacing: 0;
   text-transform: none;
 }
 
-:root[data-theme='field-guide'] .card > h2 {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) .card > h2 {
   font-size: 0.8125rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-:root[data-theme='field-guide'] .message-text {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) .message-text {
   font-family: Newsreader, 'Iowan Old Style', Georgia, serif;
   font-size: 1.15rem;
 }
 
-:root[data-theme='field-guide'] .message-text a {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) .message-text a {
   color: var(--text);
   text-decoration: underline 2px var(--bright);
   text-underline-offset: 0.2em;
 }
 
-:root[data-theme='field-guide'] .quote {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) .quote {
   border-left-color: var(--bright);
 }
