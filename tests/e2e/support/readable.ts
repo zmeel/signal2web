@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { expect, type Page } from '@playwright/test';
 
 type Point = readonly [x: number, y: number];
@@ -59,16 +60,25 @@ function contrast(one: Colour, other: Colour): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** Something that loads late can move the rest, and then the picture shows other places. */
+async function takePicture(page: Page) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const texts = await page.evaluate(findTexts);
+    await page.evaluate(setTextVisible, false);
+    const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+    await page.evaluate(setTextVisible, true);
+    if (isDeepStrictEqual(texts, await page.evaluate(findTexts))) return { texts, png };
+  }
+  throw new Error('The page keeps moving');
+}
+
 /**
  * Compares each text with what is really behind it. The usual check cannot do that when
  * something see-through lies over a coloured background.
  */
 export async function expectReadable(page: Page): Promise<void> {
-  const texts = await page.evaluate(findTexts);
+  const { texts, png } = await takePicture(page);
   expect(texts.length).toBeGreaterThan(0);
-  await page.evaluate(setTextVisible, false);
-  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
-  await page.evaluate(setTextVisible, true);
   const behind = await page.evaluate(readPixels, { png, points: texts.flatMap((t) => t.points) });
   const unreadable = texts.flatMap(({ text, color, points }) => {
     const [red = 0, green = 0, blue = 0] = color.match(/[\d.]+/g)?.map(Number) ?? [];
