@@ -11,7 +11,8 @@
     'terminal-amber': 'Terminal, amber',
     'terminal-white': 'Terminal, white',
     'home-computer': 'Blue home computer',
-    'field-guide': 'Field guide'
+    'field-guide': 'Field guide',
+    'liquid-glass': 'Liquid Glass'
   };
 
   let theme = $state<Theme>('system');

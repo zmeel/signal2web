@@ -2,6 +2,7 @@
   import '../app.css';
   import '../styles/field-guide.css';
   import '../styles/home-computer.css';
+  import '../styles/liquid-glass.css';
   import '../styles/square-corners.css';
   import '../styles/terminal.css';
   import { onMount } from 'svelte';
