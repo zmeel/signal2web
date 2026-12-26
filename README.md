@@ -6,6 +6,13 @@ their own Signal account.
 > **Unofficial.** Signal2Web is not affiliated with, endorsed by or supported by
 > Signal Messenger or the Signal Foundation. "Signal" is their trademark.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/liquid-glass-dark.webp">
+  <img src="docs/images/liquid-glass-light.webp" alt="Signal2Web on a computer: the list of chats on the left, and an open group chat with replies and reactions on the right">
+</picture>
+
+_The style "Liquid Glass", one of the styles to choose from. All people and messages are invented._
+
 ## Status
 
 Complete, but new: it has had **little use with real accounts.** Keep Signal on your phone
