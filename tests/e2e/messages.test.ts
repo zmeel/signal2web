@@ -1,7 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { enrol } from './support/accounts.ts';
-import { chatButton, message, openChat, openDemo, unlockAgain } from './support/chats.ts';
+import {
+  chatButton,
+  message,
+  openChat,
+  openDemo,
+  mediaTiles,
+  openShared,
+  unlockAgain
+} from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
@@ -48,9 +56,13 @@ test('the server sends only sealed content', async ({ page }) => {
 function watchPrivatePaths(page: Page): Set<string> {
   const paths = new Set<string>();
   page.on('request', (request) => {
-    const { pathname } = new URL(request.url());
-    if (request.method() === 'GET' && /^\/api\/(chats|attachments)\/./.test(pathname)) {
-      paths.add(pathname);
+    const { pathname, search } = new URL(request.url());
+    const path = pathname + search;
+    if (
+      request.method() === 'GET' &&
+      /^\/api\/(chats\/|attachments\/|messages\?chat=)./.test(path)
+    ) {
+      paths.add(path);
     }
   });
   return paths;
@@ -61,7 +73,9 @@ test('another user cannot read chats, messages or attachments', async ({ page, n
   await openDemo(page);
   await openChat(page, 'Joost Demo');
   await expect(page.getByRole('img', { name: 'sunrise.png' })).toBeVisible();
-  expect(paths.size).toBe(2);
+  await openShared(page);
+  await expect(mediaTiles(page)).toHaveCount(1);
+  expect(paths.size).toBe(3);
   await enrol(newDevice, createInviteOnServer('admin'));
   for (const path of paths) {
     const statusFor = (visitor: Page) =>

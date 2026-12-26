@@ -10,23 +10,27 @@
     subtitle?: string;
     chat?: Chat;
     onback: () => void;
-    actions: Snippet;
+    /** For a pane that belongs to a chat. It has a way back on every screen. */
+    backLabel?: string;
+    actions?: Snippet;
     children: Snippet;
   }
 
-  let { title, subtitle, chat, onback, actions, children, ...rest }: Props = $props();
+  let { title, subtitle, chat, onback, backLabel, actions, children, ...rest }: Props = $props();
 </script>
 
 <section aria-labelledby="pane-title" {...rest}>
   <header>
-    <span class="back"><IconButton icon="back" label="Back to chats" onclick={onback} /></span>
+    <span class={{ back: true, always: backLabel }}>
+      <IconButton icon="back" label={backLabel ?? 'Back to chats'} onclick={onback} />
+    </span>
     {#if chat}<Avatar name={chat.title} address={chat.address} />{/if}
     <div class="titles">
       <!-- On a phone, this is the only part of the page that is visible. -->
       <h1 id="pane-title"><bdi>{title}</bdi></h1>
       {#if subtitle}<p class="muted">{subtitle}</p>{/if}
     </div>
-    {@render actions()}
+    {@render actions?.()}
   </header>
   {@render children()}
 </section>
@@ -63,6 +67,10 @@
 
   .back {
     display: none;
+  }
+
+  .always {
+    display: block;
   }
 
   @media (max-width: 48rem) {

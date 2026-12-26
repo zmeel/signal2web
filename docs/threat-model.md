@@ -201,6 +201,8 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - **Searching happens in the browser.** The server cannot read messages, so the
   browser fetches and opens all of them once, and keeps them in memory until the page
   is closed. The first search in a long history therefore takes a while.
+- **So does collecting media, files and links of a chat.** The browser opens all its messages
+  to find them. The server has no small versions of pictures, because it cannot see them.
 - **The server cannot read whom a chat is with.** When sending, the browser supplies the
   address, and the server compares its fingerprint with the chat. A mistake can
   therefore not send a message to somebody else.

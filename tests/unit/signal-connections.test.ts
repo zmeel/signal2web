@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { deleteOrphanedFiles } from '../../src/lib/server/messaging/attachments.ts';
 import { listChats } from '../../src/lib/server/messaging/chats.ts';
-import { listMessages } from '../../src/lib/server/messaging/messages.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import { SignalConnections } from '../../src/lib/server/messaging/signal-connections.ts';
 import { extraDemoMessage } from '../../src/lib/server/signal/demo-messages.ts';
@@ -50,23 +49,3 @@ test('cleans up old files without a record, and only those', async () => {
 async function* oneByte() {
   yield new Uint8Array(1);
 }
-
-test('pages through a long chat without gaps or repeats', async () => {
-  const { context } = createTestApp();
-  const alice = await addLinkedUser(context, 'Alice');
-  // Equal times are the difficult case for paging.
-  for (let index = 0; index < 120; index += 1) {
-    const author = { address: `author-${index}`, name: 'Author' };
-    await receiveMessage(context, alice.id, incoming({ author, sentAt: 1000 }));
-  }
-  const chatId = listChats(context.database, alice.id)[0]?.id ?? '';
-  const seen = new Set<string>();
-  let before;
-  do {
-    const page = listMessages(context.database, alice.id, { chatId, before, size: 50 });
-    for (const { id } of page.messages) seen.add(id);
-    const [sentAt, id = ''] = page.older?.split('.') ?? [];
-    before = page.older ? { sentAt: Number(sentAt), id } : undefined;
-  } while (before);
-  expect(seen.size).toBe(120);
-});

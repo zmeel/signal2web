@@ -1,15 +1,18 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { fetchMedia, saveAttachment, type Media } from '#lib/client/messages/attachments.ts';
-  import { claimsToBeMedia } from '#lib/client/messages/media.ts';
+  import { claimsToBeMedia, isSmallPicture } from '#lib/client/messages/media.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
   import type { AttachmentContent } from '#lib/shared/messages.ts';
 
-  let { attachment }: { attachment: AttachmentContent } = $props();
+  interface Props {
+    attachment: AttachmentContent;
+    /** For something that the user chose to see. */
+    showsAtOnce?: boolean;
+  }
 
-  /** Larger pictures are only fetched on request, to save data and memory. */
-  const automaticLimit = 10 * 1024 * 1024;
+  let { attachment, showsAtOnce = false }: Props = $props();
 
   const reasons: Record<NonNullable<AttachmentContent['missing']>, string> = {
     too_large: 'too large to store',
@@ -37,8 +40,7 @@
   }
 
   onMount(() => {
-    const isImage = attachment.contentType.startsWith('image/');
-    if (canPreview && isImage && attachment.size <= automaticLimit) void task.run(show);
+    if (canPreview && (showsAtOnce || isSmallPicture(attachment))) void task.run(show);
   });
   onDestroy(() => URL.revokeObjectURL(address));
 </script>

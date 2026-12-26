@@ -1,4 +1,10 @@
-import type { Mailbox, MailboxListener, OpenedPage } from './mailbox.svelte.ts';
+import {
+  positionOf,
+  type Direction,
+  type Mailbox,
+  type MailboxListener,
+  type OpenedPage
+} from './mailbox.svelte.ts';
 import type { Message } from './open-sealed.ts';
 
 /** How far to look back for a quoted message before giving up: about 1000 messages. */
@@ -24,7 +30,10 @@ export const archivedMessages: MessageSource = {
 /** The messages of an opened chat or of the archive, oldest first. */
 export class Conversation implements MailboxListener {
   messages = $state.raw<readonly Message[]>([]);
+  /** Where the messages before the ones on the screen start. Null when there are none. */
   older = $state<string | null>(null);
+  /** The same for the messages after them, which only happens when starting further back. */
+  newer = $state<string | null>(null);
   isLoaded = $state(false);
 
   readonly ids = $derived(this.messages.map(({ messageId }) => messageId));
@@ -38,31 +47,41 @@ export class Conversation implements MailboxListener {
   }
 
   async loadNewest(): Promise<void> {
-    const { messages, older } = await this.#load(null);
+    const { messages, next } = await this.#load(null);
     // Only a page that connects to the known messages leaves no gap.
     const isConnected = messages.some(({ messageId }) => this.find(messageId));
     if (!isConnected) {
       this.messages = [];
-      this.older = older;
+      this.older = next;
     }
+    this.newer = null;
     this.#add(messages);
     this.isLoaded = true;
   }
 
   async loadOlder(): Promise<void> {
     if (!this.older) return;
-    const { messages, older } = await this.#load(this.older);
+    const { messages, next } = await this.#load(this.older);
     this.#add(messages);
-    this.older = older;
+    this.older = next;
   }
 
-  /** Starts with messages that searching has already opened, and adds what came before. */
-  async startFrom(known: readonly Message[]): Promise<void> {
-    const oldest = known.at(-1);
-    if (!oldest) return this.loadNewest();
-    this.#add(known);
-    this.older = `${oldest.sentAt}.${oldest.messageId}`;
-    await this.loadOlder();
+  async loadNewer(): Promise<void> {
+    if (!this.newer) return;
+    const { messages, next } = await this.#load(this.newer, 'after');
+    this.#add(messages);
+    this.newer = next;
+    // Something can have arrived just before new messages were followed again.
+    if (!next) this.#add((await this.#load(null)).messages);
+  }
+
+  /** Shows a message with what came before and after it, or else the newest messages. */
+  async startFrom(message: Message | undefined): Promise<void> {
+    if (!message) return this.loadNewest();
+    this.#add([message]);
+    this.older = positionOf(message);
+    this.newer = positionOf(message);
+    await Promise.all([this.loadOlder(), this.loadNewer()]);
     this.isLoaded = true;
   }
 
@@ -86,11 +105,16 @@ export class Conversation implements MailboxListener {
       this.onRemoval(({ messageId }) => messageId === message.messageId);
       return;
     }
-    const [oldest] = this.messages;
-    // A change to an older message that is not shown yet; it comes with its own page.
-    if (this.older && oldest && message.sentAt < oldest.sentAt) return;
+    // A message that is not shown yet comes with its own page.
+    if (this.#isBeyond(message)) return;
     this.#add([message]);
   };
+
+  #isBeyond({ sentAt }: Message): boolean {
+    const [oldest, newest] = [this.messages[0], this.messages.at(-1)];
+    if (!oldest || !newest) return false;
+    return this.older && sentAt < oldest.sentAt ? true : !!this.newer && sentAt > newest.sentAt;
+  }
 
   onRemoval = (isRemoved: (message: Message) => boolean): void => {
     if (!this.messages.some(isRemoved)) return;
@@ -101,26 +125,30 @@ export class Conversation implements MailboxListener {
   onReconnect = async (): Promise<void> => {
     if (!this.isLoaded) return;
     const known = this.messages;
-    const { messages, older } = await this.#loadBackTo(known[0]?.sentAt ?? Infinity);
+    const { messages, next } = await this.#loadBackTo(known[0]?.sentAt ?? Infinity);
     // Messages that arrived live in the meantime are kept.
     this.messages = this.messages.filter((message) => !known.includes(message));
     this.#add(messages);
-    this.older = older;
+    this.older = next;
   };
 
   async #loadBackTo(sentAt: number): Promise<OpenedPage> {
-    let { messages, older } = await this.#load(null);
-    for (let page = 1; older && page < maximumLookback; page += 1) {
+    const newest = this.messages.at(-1);
+    // Just after the newest message on the screen, so that it is included.
+    const start =
+      this.newer && newest ? positionOf({ ...newest, sentAt: newest.sentAt + 1 }) : null;
+    let { messages, next } = await this.#load(start);
+    for (let page = 1; next && page < maximumLookback; page += 1) {
       if ((messages.at(-1)?.sentAt ?? 0) < sentAt) break;
-      const next = await this.#load(older);
-      messages = [...messages, ...next.messages];
-      older = next.older;
+      const added = await this.#load(next);
+      messages = [...messages, ...added.messages];
+      next = added.next;
     }
-    return { messages, older };
+    return { messages, next };
   }
 
-  #load(before: string | null): Promise<OpenedPage> {
-    return this.#mailbox.loadPage(this.#source.path, before);
+  #load(position: string | null, direction?: Direction): Promise<OpenedPage> {
+    return this.#mailbox.loadPage(this.#source.path, position, direction);
   }
 
   /** The same message can arrive twice: live, and as part of a page. */

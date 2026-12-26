@@ -14,8 +14,8 @@
 
   interface Props {
     mailbox: Mailbox;
-    /** Set when coming from a search result: that message last, newer ones before it. */
-    startFrom: readonly Message[];
+    /** The message to go to, such as a search result. */
+    startFrom: Message | undefined;
     onback: () => void;
   }
 
@@ -39,8 +39,7 @@
   async function open() {
     await conversation.startFrom(start);
     await tick();
-    const target = start.at(-1);
-    if (target) await feed.goTo(target.messageId, { highlights: true });
+    if (start) await feed.goTo(start.messageId, { highlights: true });
     else feed.focusCurrent();
   }
 

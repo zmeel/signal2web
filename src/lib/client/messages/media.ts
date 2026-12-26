@@ -1,3 +1,5 @@
+import type { AttachmentContent } from '#lib/shared/messages.ts';
+
 export interface MediaType {
   readonly kind: 'image' | 'audio' | 'video';
   readonly type: string;
@@ -37,4 +39,11 @@ export function detectMedia(start: Uint8Array): MediaType | undefined {
 /** Whether it is worth fetching a file to show it. The content decides afterwards. */
 export function claimsToBeMedia(contentType: string): boolean {
   return /^(image|audio|video)\//.test(contentType) && !contentType.includes('svg');
+}
+
+/** Larger pictures are only fetched on request, to save data and memory. */
+const automaticLimit = 10 * 1024 * 1024;
+
+export function isSmallPicture({ contentType, size }: AttachmentContent): boolean {
+  return claimsToBeMedia(contentType) && contentType.startsWith('image/') && size <= automaticLimit;
 }

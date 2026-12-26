@@ -152,7 +152,35 @@ test('searches all messages and opens the place of a result', async ({ page }) =
   await expect(page.getByText(/\d+ messages found/)).toBeVisible();
   const results = page.getByRole('list', { name: 'Found messages' });
   await results.getByRole('button').last().click();
-  await expect(message(page, 'I finished chapter 1 on the train.')).toBeInViewport();
+  const found = message(page, 'I finished chapter 1 on the train.');
+  await expect(found).toBeInViewport();
+  // Goes on to the newest message, without jumping past anything.
+  const scroller = page.getByTestId('messages');
+  await expect(message(page, 'quote from chapter 40?')).toHaveCount(0);
+  // Shows that the user takes over from the search result.
+  await scroller.dispatchEvent('wheel');
+  await expect(async () => {
+    await scroller.evaluate((element) => element.scrollBy(0, 5000));
+    await expect(message(page, 'quote from chapter 40?')).toBeInViewport({ timeout: 100 });
+  }).toPass();
+  await expect(page.getByRole('article')).toHaveCount(160);
+});
+
+test('keeps the reading position while newer messages are added', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('searchbox').fill('TRAIN chapter 10');
+  const results = page.getByRole('list', { name: 'Found messages' });
+  await results.getByRole('button').last().click();
+  await expect(message(page, 'I finished chapter 10 on the train.')).toBeFocused();
+  const last = page.getByRole('article').last();
+  const text = (await last.getAttribute('aria-label')) ?? '';
+  const edge = page.getByRole('article', { name: text });
+  const scroller = page.getByTestId('messages');
+  // Shows that the user takes over from the search result.
+  await scroller.dispatchEvent('wheel');
+  await scroller.evaluate((element) => element.scrollTo(0, 0));
+  await expect(page.getByRole('article').last()).not.toHaveAccessibleName(text);
+  await expect(edge).toBeInViewport();
 });
 
 test('loads older messages while scrolling up', async ({ page }) => {
