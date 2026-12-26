@@ -11,12 +11,14 @@ interface ChatRow {
   sealed: Uint8Array;
   unread: number;
   is_archived: number;
+  is_pinned: number;
   expires_in: number | null;
   has_new_identity: number;
 }
 
 const selectChats = `
-  SELECT id, user_id, last_message_at, sealed, is_archived, expires_in, has_new_identity, (
+  SELECT id, user_id, last_message_at, sealed, is_archived, is_pinned, expires_in,
+    has_new_identity, (
     SELECT count(*) FROM messages
     WHERE messages.chat_id = chats.id AND messages.sent_at > chats.read_until
       AND messages.is_archived = 0
@@ -30,11 +32,12 @@ function toSealedChat(database: Database, row: ChatRow): SealedChat {
   const sealed = encodeBytes(row.sealed);
   const details = { id, lastMessageAt, unread, sealed, latest, expiresIn: row.expires_in };
   const hasNewIdentity = row.has_new_identity === 1;
-  return { ...details, isArchived: row.is_archived === 1, hasNewIdentity };
+  const place = { isArchived: row.is_archived === 1, isPinned: row.is_pinned === 1 };
+  return { ...details, ...place, hasNewIdentity };
 }
 
 export function listChats(database: Database, userId: string): SealedChat[] {
-  const sql = `${selectChats} WHERE user_id = ? ORDER BY last_message_at DESC, id`;
+  const sql = `${selectChats} WHERE user_id = ? ORDER BY is_pinned DESC, last_message_at DESC, id`;
   return queryAll<ChatRow>(database, sql, userId).map((row) => toSealedChat(database, row));
 }
 

@@ -213,6 +213,8 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   screen, but the server cannot open the reply to remove it.
 - **The server knows when messages disappear.** It stores the timer of each message in
   the open, because it has to delete them while nobody is signed in.
+- **The server knows which chats are archived or pinned,** and how many messages are unread.
+  It sorts and counts them, but cannot read their names.
 - **Sending needs the server's help.** The server sees a message and its files in
   memory while it passes them to Signal. On disk they are encrypted at all times.
 

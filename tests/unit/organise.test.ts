@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { archiveChats, archiveMessages } from '../../src/lib/server/messaging/archive.ts';
 import { listChats } from '../../src/lib/server/messaging/chats.ts';
 import { listMessages } from '../../src/lib/server/messaging/messages.ts';
+import { pinChats } from '../../src/lib/server/messaging/pin.ts';
 import { receiveReaction } from '../../src/lib/server/messaging/react.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
 import { deleteChats, deleteMessages } from '../../src/lib/server/messaging/removal.ts';
@@ -66,6 +67,31 @@ test('an archived chat returns when a new message arrives', async () => {
   expect(chatsOf(alice.id)[0]?.isArchived).toBe(false);
 });
 
+test('a pinned chat stays above chats with newer messages', async () => {
+  const { context, alice, bob, chatsOf } = await setUp();
+  const ana = { kind: 'direct', address: 'ana', title: 'Ana' } as const;
+  await receiveMessage(context, alice.id, incoming({ chat: ana }));
+  const [newer = '', older = ''] = chatsOf(alice.id).map(({ id }) => id);
+  pinChats(context, alice.id, [older], true);
+  expect(chatsOf(alice.id)).toMatchObject([
+    { id: older, isPinned: true },
+    { id: newer, isPinned: false }
+  ]);
+  expect(chatsOf(bob.id)[0]?.isPinned).toBe(false);
+  pinChats(context, alice.id, [older], false);
+  expect(chatsOf(alice.id).map(({ id }) => id)).toEqual([newer, older]);
+});
+
+test('an archived chat is not pinned, and cannot be', async () => {
+  const { context, alice, chatsOf } = await setUp();
+  const ids = [chatsOf(alice.id)[0]?.id ?? ''];
+  pinChats(context, alice.id, ids, true);
+  archiveChats(context, alice.id, ids, true);
+  expect(chatsOf(alice.id)[0]).toMatchObject({ isArchived: true, isPinned: false });
+  pinChats(context, alice.id, ids, true);
+  expect(chatsOf(alice.id)[0]?.isPinned).toBe(false);
+});
+
 test('deleting messages removes their files and reactions, and nothing else', async () => {
   const { context, alice, bob, chatsOf, messagesOf, filesOf, countOf } = await setUp();
   const [newest, first] = messagesOf(alice.id);
@@ -89,12 +115,13 @@ test('deleting a chat removes everything in it, archived messages included', asy
   expect(filesOf(bob.id)).toHaveLength(1);
 });
 
-test('nobody can archive or delete what belongs to someone else', async () => {
+test('nobody can archive, pin or delete what belongs to someone else', async () => {
   const { context, alice, bob, chatsOf, messagesOf, filesOf } = await setUp();
   const before = { chats: chatsOf(alice.id), messages: messagesOf(alice.id) };
   const chatIds = before.chats.map(({ id }) => id);
   const messageIds = before.messages.map(({ id }) => id);
   archiveChats(context, bob.id, chatIds, true);
+  pinChats(context, bob.id, chatIds, true);
   archiveMessages(context, bob.id, messageIds, true);
   await deleteMessages(context, bob.id, messageIds);
   await deleteChats(context, bob.id, chatIds);

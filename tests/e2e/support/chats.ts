@@ -9,6 +9,11 @@ export async function openDemo(page: Page): Promise<void> {
   await expect(chatButton(page, 'Weekend hikers')).toBeVisible();
 }
 
+export async function unlockAgain(page: Page): Promise<void> {
+  await page.reload();
+  await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+}
+
 export function chatButton(page: Page, title: string): Locator {
   const chats = page.getByRole('list', { name: 'Chats' });
   return chats.getByRole('button').filter({ has: page.locator('strong', { hasText: title }) });

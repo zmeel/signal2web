@@ -40,6 +40,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
 - Import older messages from an export that you make in Signal
+- Pin chats, so they stay at the top of the list
 - Archive, restore or delete messages and whole chats, one or many at once
 - Delete your own recent messages for everyone
 - Start a chat with any of your Signal contacts and groups

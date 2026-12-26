@@ -1,6 +1,7 @@
 import type { LiveUpdate, MessagePage, SealedChat } from '#lib/shared/messages.ts';
 import { ApiError, callApi } from '../api.ts';
 import type { KeyPair } from '../keys/key-pair.ts';
+import { compareChats } from './organise.ts';
 import { openChat, openMessage, type Chat, type Message } from './open-sealed.ts';
 
 const retryDelay = 5000;
@@ -21,7 +22,7 @@ export interface MailboxListener {
 
 /** The opened chats of the current user. Exists only while the page is unlocked. */
 export class Mailbox {
-  /** Most recent activity first. */
+  /** Pinned chats first, and then the most recent activity. */
   chats = $state.raw<readonly Chat[]>([]);
   isLoaded = $state(false);
   isConnected = $state(true);
@@ -115,7 +116,7 @@ export class Mailbox {
     const isOutdated = ({ chatId }: Chat) =>
       removed.removedChats.includes(chatId) || changed.some((chat) => chat.chatId === chatId);
     const others = this.chats.filter((chat) => !isOutdated(chat));
-    this.chats = [...changed, ...others].toSorted((a, b) => b.lastMessageAt - a.lastMessageAt);
+    this.chats = [...changed, ...others].toSorted(compareChats);
     this.#announceRemoval(removed);
     for (const message of opened) {
       for (const { onMessage } of this.#listeners) onMessage?.(message);

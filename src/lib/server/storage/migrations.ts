@@ -201,5 +201,8 @@ export const migrations: readonly string[] = [
     endpoint_fingerprint BLOB NOT NULL UNIQUE,
     encrypted_endpoint BLOB NOT NULL
   ) STRICT;
+  `,
+  `
+  ALTER TABLE chats ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;
   `
 ];

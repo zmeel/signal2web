@@ -5,6 +5,7 @@
   import type { Selection } from '#lib/client/messages/selection.svelte.ts';
   import { onKey } from '#lib/client/on-key.ts';
   import Avatar from './Avatar.svelte';
+  import Icon from './Icon.svelte';
 
   interface Props {
     chats: readonly Chat[];
@@ -71,6 +72,12 @@
             <span class="preview" dir="auto">
               {chat.latest ? preview(chat, chat.latest) : ''}
             </span>
+            {#if chat.isPinned}
+              <span class="pinned">
+                <Icon name="pin" />
+                <span class="visually-hidden">pinned</span>
+              </span>
+            {/if}
             {#if chat.unread > 0}
               <span class="unread">
                 {chat.unread > 99 ? '99+' : chat.unread}
@@ -153,6 +160,20 @@
 
   time {
     flex: none;
+  }
+
+  .preview {
+    flex: 1;
+  }
+
+  .pinned {
+    flex: none;
+    color: var(--text-muted);
+  }
+
+  .pinned :global(svg) {
+    width: 1.1rem;
+    height: 1.1rem;
   }
 
   .unread {
