@@ -25,9 +25,20 @@ data=$(find_data_root)
 umask 077
 file="$folder/signal2web-$(date +%Y-%m-%d-%H%M%S).tar"
 
+# Just after stopping, Docker can still take a container for running. Then it does not start
+# it, and gives up. Without another attempt, the app would stay off after a backup at night.
+start_again() {
+  for _ in 1 2 3 4 5; do
+    if docker compose start; then return; fi
+    echo 'Starting did not work. Trying again.' >&2
+    sleep 5
+  done
+  fail 'Signal2Web is off. Start it with: sudo docker compose up -d --wait'
+}
+
 finish() {
   rm -f "$file.partial"
-  if [ -n "$running" ]; then docker compose start; fi
+  if [ -n "$running" ]; then start_again; fi
 }
 
 running=$(docker compose ps --status running --quiet)
