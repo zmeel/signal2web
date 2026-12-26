@@ -252,8 +252,7 @@ Signal can export your chats to a folder, and Signal2Web can import that folder.
 recent version of Signal, and a browser on a computer.
 
 1. In Signal, open **Settings**, **Chats** and **Export chat history**. Your phone usually has
-   the longest history. Include media if you want your photos and files: they cannot be added
-   afterwards.
+   the longest history. Include media if you want your photos and files.
 2. If you exported on your phone, copy the whole folder to your computer. Its name starts with
    `signal-export`.
 3. In Signal2Web, open **Settings** and **Import an export from Signal**, and choose the folder.
@@ -265,6 +264,9 @@ Your browser reads the export and encrypts every message and file with your key.
 never sees their content.
 
 - **Interrupted?** Import the same export again. What is there already is skipped.
+- **Imported without media before?** Make a new export with media, and import that. Your messages
+  stay as they are, and get the photos and files that they miss. If the page asks which group a chat
+  is, choose the same one as before.
 - **Groups** are recognised by their name, because an export does not say more. If that is not
   certain, the page asks which group it is. You can only read chats of groups that you left.
 - **Not included** are disappearing messages, and files that Signal had not downloaded.

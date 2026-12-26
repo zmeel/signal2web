@@ -11,7 +11,9 @@ import type {
 } from '#lib/shared/messages.ts';
 import { AttachmentImport } from './attachment-import.ts';
 import type { ExportedFile } from './export-format.ts';
+import type { KeyPair } from '../keys/key-pair.ts';
 import type { ImportApi } from './import-api.ts';
+import { MissingFiles, type KnownMessage } from './missing-files.ts';
 import { toOldMessage, type OldMessage, type OldQuote } from './old-message.ts';
 import type { ExportedChatSummary, Overview } from './overview.ts';
 import type { ImportProgress } from './progress.svelte.ts';
@@ -44,17 +46,21 @@ export class HistoryImporter {
   readonly #api: ImportApi;
   readonly #progress: ImportProgress;
   readonly #attachments: AttachmentImport;
+  readonly #missingFiles: MissingFiles;
   readonly #chats: ReadonlyMap<string, OpenChat>;
   /** The IDs of messages by chat, author and time, for replies that refer to them. */
   readonly #ids = new Map<string, string>();
 
-  constructor({ source, overview, chosen }: ImportPlan, { publicKey, api, progress }: ImportTools) {
+  constructor({ source, overview, chosen }: ImportPlan, { keyPair, api, progress }: ImportTools) {
     this.#source = source;
     this.#overview = overview;
-    this.#publicKey = publicKey;
+    this.#publicKey = keyPair.publicKey;
     this.#api = api;
     this.#progress = progress;
-    this.#attachments = new AttachmentImport(source, api);
+    const attachments = new AttachmentImport(source, api);
+    const isStopped = () => this.#isStopped;
+    this.#attachments = attachments;
+    this.#missingFiles = new MissingFiles({ source, attachments, api, keyPair, isStopped });
     const open = (details: ChosenChat) => ({ details, chatId: '', waiting: [] });
     this.#chats = new Map(chosen.map((chat) => [chat.key, open(chat)]));
   }
@@ -82,8 +88,8 @@ export class HistoryImporter {
     const messages = chat.waiting;
     chat.waiting = [];
     chat.chatId ||= await this.#createChat(chat.details);
-    const unknown = await this.#findNew(chat, messages);
-    this.#progress.done += messages.length - unknown.length;
+    const { unknown, known } = await this.#compare(chat, messages);
+    await this.#completeKnown(chat, known);
     let batch: MessageToImport[] = [];
     for (const message of unknown) {
       if (this.#isStopped) break;
@@ -95,6 +101,14 @@ export class HistoryImporter {
     await this.#store(chat, batch);
   }
 
+  async #completeKnown(chat: OpenChat, known: readonly KnownMessage[]): Promise<void> {
+    const { address } = chat.details;
+    await this.#missingFiles.addTo({ chatId: chat.chatId, address }, known);
+    this.#progress.done += known.length;
+    this.#progress.addedFiles = this.#missingFiles.added;
+    this.#progress.missingFiles = this.#attachments.missing;
+  }
+
   async #createChat({ kind, title, address, isArchived }: ChosenChat): Promise<string> {
     const id = await createId();
     const details: ChatDetails = { chatId: id, kind, title, address };
@@ -103,18 +117,22 @@ export class HistoryImporter {
   }
 
   /** Gives every message an ID first, because replies refer to those. */
-  async #findNew(chat: OpenChat, messages: readonly OldMessage[]): Promise<OldMessage[]> {
+  async #compare(chat: OpenChat, messages: readonly OldMessage[]) {
     const { address } = chat.details;
     const references = messages.map(({ author, sentAt }) => {
       return { author: author?.address ?? null, sentAt };
     });
-    const known = await this.#api.findKnown(chat.chatId, { address, messages: references });
+    const ids = await this.#api.findKnown(chat.chatId, { address, messages: references });
     for (const [index, message] of messages.entries()) {
-      const id = known[index] ?? (await createId());
+      const id = ids[index] ?? (await createId());
       const times = [message.sentAt, ...(message.edit?.editedAt ?? [])];
       for (const sentAt of times) this.#ids.set(this.#keyOf(chat, { ...message, sentAt }), id);
     }
-    return messages.filter((_, index) => !known[index]);
+    const known = messages.flatMap((message, index) => {
+      const id = ids[index];
+      return id ? [{ id, message }] : [];
+    });
+    return { known, unknown: messages.filter((_, index) => !ids[index]) };
   }
 
   #keyOf({ chatId }: OpenChat, { author, sentAt }: Reference): string {
@@ -190,7 +208,8 @@ export class HistoryImporter {
 }
 
 export interface ImportTools {
-  readonly publicKey: Uint8Array;
+  /** Also opens stored messages, to see whether files are missing. */
+  readonly keyPair: KeyPair;
   readonly api: ImportApi;
   readonly progress: ImportProgress;
 }

@@ -50,13 +50,22 @@ export async function openChat(chat: SealedChat, keyPair: KeyPair): Promise<Chat
   return { ...details, ...state, latest };
 }
 
+/** The message as it was sent, without what happened to it later. */
+export async function openContent(
+  { id, chatId, sealed }: SealedMessage,
+  keyPair: KeyPair
+): Promise<MessageContent> {
+  const content = await open<MessageContent>(sealed, keyPair);
+  requireSame(chatId, content.chatId);
+  requireSame(id, content.messageId);
+  return content;
+}
+
 export async function openMessage(message: SealedMessage, keyPair: KeyPair): Promise<Message> {
-  const original = await open<MessageContent>(message.sealed, keyPair);
+  const original = await openContent(message, keyPair);
   const edit = message.edit ? await open<EditContent>(message.edit, keyPair) : undefined;
   if (edit) requireSame(message.id, edit.messageId);
   const content = { ...original, ...edit };
-  requireSame(message.chatId, content.chatId);
-  requireSame(message.id, content.messageId);
   const reactions = await Promise.all(
     message.reactions.map((sealed) => open<ReactionContent>(sealed, keyPair))
   );

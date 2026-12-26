@@ -1,3 +1,5 @@
+import { cp } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { exportFolder } from '../support/export-folder.ts';
 import { expectAccessible } from './support/accessible.ts';
@@ -10,8 +12,8 @@ async function openImport(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Import older messages' })).toBeVisible();
 }
 
-async function chooseExport(page: Page): Promise<void> {
-  await page.getByLabel('Folder with the export').setInputFiles(exportFolder);
+async function chooseExport(page: Page, folder = exportFolder): Promise<void> {
+  await page.getByLabel('Folder with the export').setInputFiles(folder);
   await expect(page.getByRole('list', { name: 'Chats in the export' })).toBeVisible();
 }
 
@@ -39,6 +41,26 @@ test('imports older messages into new and existing chats', async ({ page }) => {
   await expect(message(page, 'See you at eight')).toContainText('Edited');
   await expect(message(page, 'tickets.pdf')).toContainText('not in the imported export');
   await expect(chatButton(page, 'Nora Quill')).toContainText('7 Mar 2023');
+});
+
+test('adds photos to messages that were imported without them', async ({ page }, testInfo) => {
+  const withoutMedia = testInfo.outputPath('signal-export');
+  const filter = (path: string) => path !== join(exportFolder, 'files');
+  await cp(exportFolder, withoutMedia, { recursive: true, filter });
+  await openDemo(page);
+  await openImport(page);
+  await chooseExport(page, withoutMedia);
+  await finishImport(page);
+  await expect(page.getByText('2 files could not be imported.')).toBeVisible();
+  await page.getByRole('button', { name: 'Import another export' }).click();
+  await chooseExport(page);
+  await finishImport(page);
+  await expect(page.getByText('15 of 15 messages checked, 0 added')).toBeVisible();
+  await expect(page.getByText('1 missing file added to messages')).toBeVisible();
+  await page.getByRole('button', { name: 'Go to your chats' }).click();
+  await openChat(page, 'Nora Quill');
+  await expect(message(page, 'Look at this view')).toHaveCount(1);
+  await expect(message(page, 'Look at this view').getByRole('img')).toBeVisible();
 });
 
 test('a group that the user left can only be read', async ({ page }) => {

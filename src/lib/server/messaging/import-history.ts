@@ -17,7 +17,7 @@ import { findSignalAccount } from './signal-accounts.ts';
  * Stores older messages that the browser has sealed. The server never sees their content.
  * It learns only the address of the chat, and who wrote when, to recognise duplicates.
  */
-interface Target {
+export interface ImportTarget {
   readonly userId: string;
   readonly chatId: string;
   readonly address: string;
@@ -56,7 +56,7 @@ export function findImported(
 /** Skips what is stored already, so an interrupted import can simply be repeated. */
 export function importMessages(
   context: AppContext,
-  target: Target,
+  target: ImportTarget,
   messages: readonly MessageToImport[]
 ): number {
   const { database } = context;
@@ -74,17 +74,21 @@ export function importMessages(
 
 function fingerprintOf(
   context: AppContext,
-  { userId, address }: Target,
+  { userId, address }: ImportTarget,
   { author, sentAt }: MessageReference
 ): Uint8Array {
   return messageFingerprint(context, userId, address, { author: author ?? undefined, sentAt });
 }
 
-function find(context: AppContext, target: Target, message: MessageReference): string | undefined {
+function find(
+  context: AppContext,
+  target: ImportTarget,
+  message: MessageReference
+): string | undefined {
   return findMessageId(context.database, target.userId, fingerprintOf(context, target, message));
 }
 
-function addMessage(context: AppContext, target: Target, message: MessageToImport): boolean {
+function addMessage(context: AppContext, target: ImportTarget, message: MessageToImport): boolean {
   if (find(context, target, message)) return false;
   const { database } = context;
   const { userId, chatId } = target;
@@ -104,7 +108,7 @@ function addMessage(context: AppContext, target: Target, message: MessageToImpor
   return true;
 }
 
-function addEdit(context: AppContext, target: Target, message: MessageToImport): void {
+function addEdit(context: AppContext, target: ImportTarget, message: MessageToImport): void {
   const { id, author, edit } = message;
   if (!edit) return;
   setEdit(context.database, target.userId, id, decodeBytes(edit.sealed));
@@ -114,7 +118,12 @@ function addEdit(context: AppContext, target: Target, message: MessageToImport):
   }
 }
 
-function attachUpload(database: Database, userId: string, messageId: string, id: string): void {
+export function attachUpload(
+  database: Database,
+  userId: string,
+  messageId: string,
+  id: string
+): void {
   const upload = findUpload(database, userId, id);
   if (!upload) throw new RequestError('not_found');
   deleteUpload(database, userId, id);
@@ -130,7 +139,7 @@ function findFirstUnread(database: Database, chatId: string): number | undefined
 /** Old messages count as read, without hiding that newer ones are still unread. */
 function markAsHistory(
   database: Database,
-  { userId, chatId }: Target,
+  { userId, chatId }: ImportTarget,
   added: readonly MessageToImport[],
   firstUnread = Infinity
 ): void {

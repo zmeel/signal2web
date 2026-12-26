@@ -26,7 +26,7 @@
   {:else}
     <ImportRun
       plan={{ source: opened.source, overview: opened.overview, chosen }}
-      publicKey={unlockedKey.current.publicKey}
+      keyPair={unlockedKey.current}
       onagain={restart}
     />
   {/if}

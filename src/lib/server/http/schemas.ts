@@ -4,7 +4,8 @@ import {
   maximumEdits,
   maximumImportSize,
   maximumReactions,
-  maximumSealedSize
+  maximumSealedSize,
+  replacedStart
 } from '../../shared/history-import.ts';
 import { confirmationCodeLength } from '../../shared/linking.ts';
 import { isPushService } from '../notifications/push-services.ts';
@@ -193,6 +194,20 @@ const messageToImport = z.object({
   edit: z.object({ sealed, editedAt: z.array(timestamp).max(maximumEdits) }).nullable(),
   reactions: z.array(z.object({ author: address.nullable(), sealed })).max(maximumReactions),
   files: z.array(id).max(maximumBulkSize)
+});
+export const storedSelection = z.object({
+  address,
+  ids: z.array(id).min(1).max(maximumImportSize)
+});
+const completedMessage = z.object({
+  id,
+  replaces: z.string().length(replacedStart),
+  sealed,
+  files: z.array(id).max(maximumBulkSize)
+});
+export const messageCompletion = z.object({
+  address,
+  messages: z.array(completedMessage).min(1).max(maximumImportSize)
 });
 export const messageImport = z.object({
   address,

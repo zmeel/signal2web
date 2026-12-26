@@ -172,6 +172,10 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - **Groups are matched by name.** An export does not contain the identity of a group. If a name
   is not unique, the user decides. If someone gives a group the name of one that the user has
   left, old messages can end up in the wrong chat here. Nothing is sent to that group.
+- **An import can change stored messages, but only to add what is missing.** If an export has
+  files that an earlier one did not have, the browser opens those messages, adds the files, and
+  seals them again. The server checks that the messages and files belong to the user, and refuses
+  a message that was changed or deleted in the meantime. It learns which messages got files.
 - **Imported messages are as real as the export.** Someone who changes the export before the
   import can add invented messages.
 
