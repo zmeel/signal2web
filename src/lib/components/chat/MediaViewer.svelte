@@ -4,11 +4,12 @@
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import type { Previews } from '#lib/client/messages/previews.ts';
   import type { SharedFile } from '#lib/client/messages/shared-index.ts';
+  import { followSwipes } from '#lib/client/swipes.ts';
   import Attachment from './Attachment.svelte';
   import AttachmentDetails from './AttachmentDetails.svelte';
   import IconButton from './IconButton.svelte';
   import MessageText from './MessageText.svelte';
-  import ViewedPicture from './ViewedPicture.svelte';
+  import ViewedPicture, { type Nearby } from './ViewedPicture.svelte';
 
   interface Props {
     /** Newest first. */
@@ -25,12 +26,19 @@
   let chosenKey = $state<string>();
   const index = $derived(items.findIndex((item) => item.key === key));
   const item = $derived(items[index]);
-  /** Most people go on in the direction of older pictures. */
-  const nearby = $derived(
-    [index + 1, index - 1, index + 2]
-      .flatMap((place) => items[place]?.attachment ?? [])
-      .filter(isSmallPicture)
-  );
+  /** Most people go on in the direction of older pictures, so there it looks further. */
+  const nearby = $derived<Nearby>({
+    previous: findPicture(index - 1),
+    next: findPicture(index + 1),
+    afterNext: findPicture(index + 2)
+  });
+  let isSwiping = $state(false);
+  let hasSwiped = $state(false);
+
+  function findPicture(place: number) {
+    const attachment = items[place]?.attachment;
+    return attachment && isSmallPicture(attachment) ? attachment : undefined;
+  }
 
   export function open(chosen: SharedFile): void {
     key = chosen.key;
@@ -46,7 +54,19 @@
   function move(step: number) {
     key = items[index + step]?.key ?? key;
     chosenKey = undefined;
+    hasSwiped = false;
   }
+
+  const swiping = followSwipes({
+    canGo: (step) => items[index + step] !== undefined,
+    onstart: () => (isSwiping = true),
+    onend(step) {
+      isSwiping = false;
+      if (!step) return;
+      move(step);
+      hasSwiped = true;
+    }
+  });
 
   function handleKey(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -93,13 +113,21 @@
         <IconButton icon="close" label="Close" onclick={() => dialog.close()} />
       </header>
       <div class="stage">
-        {#if isSmallPicture(item.attachment)}
-          <ViewedPicture attachment={item.attachment} {nearby} {previews} />
-        {:else}
-          {#key item.key}
-            <Attachment attachment={item.attachment} showsAtOnce={item.key === chosenKey} />
-          {/key}
-        {/if}
+        <div class="strip" {@attach swiping}>
+          {#if isSmallPicture(item.attachment)}
+            <ViewedPicture
+              attachment={item.attachment}
+              {nearby}
+              {isSwiping}
+              {hasSwiped}
+              {previews}
+            />
+          {:else}
+            {#key item.key}
+              <Attachment attachment={item.attachment} showsAtOnce={item.key === chosenKey} />
+            {/key}
+          {/if}
+        </div>
       </div>
       <footer>
         <div class="details">
@@ -140,12 +168,17 @@
   }
 
   .stage {
-    display: grid;
     flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+
+  .strip {
+    position: relative;
+    display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
-    min-height: 0;
-    overflow: auto;
+    height: 100%;
   }
 
   footer {

@@ -14,6 +14,7 @@ interface Picture {
 export class ReadyPictures {
   readonly #previews: Previews;
   readonly #pictures = new Map<string, Picture>();
+  readonly #ready = new Map<string, HTMLImageElement>();
 
   constructor(previews: Previews) {
     this.#previews = previews;
@@ -25,10 +26,16 @@ export class ReadyPictures {
     for (const [id, { release }] of this.#pictures) {
       if (ids.has(id)) continue;
       this.#pictures.delete(id);
+      this.#ready.delete(id);
       release();
     }
     // Whoever asks for a picture hears about a failure. Preparing it is only an attempt.
     for (const one of attachments) this.get(one).catch(() => undefined);
+  }
+
+  /** Only if it can be painted right now. */
+  findReady({ stored }: AttachmentContent): HTMLImageElement | undefined {
+    return stored && this.#ready.get(stored.id);
   }
 
   async get(attachment: AttachmentContent): Promise<HTMLImageElement | undefined> {
@@ -56,6 +63,7 @@ export class ReadyPictures {
       if (!blob || loading.signal.aborted) return undefined;
       image.src = URL.createObjectURL(blob);
       await image.decode();
+      if (!loading.signal.aborted) this.#ready.set(stored.id, image);
       return image;
     };
     const release = () => {

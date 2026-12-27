@@ -9,6 +9,7 @@ import {
   openDemo,
   openShared
 } from './support/chats.ts';
+import { swipe } from './support/finger.ts';
 import { expect, test } from './support/test.ts';
 
 function kind(page: Page, name: 'Media' | 'Files' | 'Links') {
@@ -117,6 +118,39 @@ test('going to another picture moves nothing, and does not fetch it again', asyn
   await expect(viewer.locator('.frame')).not.toHaveAttribute('data-was-empty');
   expect(await places()).toEqual(before);
   expect(requests.filter((address) => address.includes('/api/attachments/'))).toEqual([]);
+});
+
+test('a finger moves on to the next picture and back', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Needs a touch screen');
+  const viewer = await openTwoPictures(page);
+  const stage = viewer.locator('.stage');
+  const [newer, older] = [viewer.locator('.frame img'), viewer.locator('.side.next img')];
+  // Both are visible while the finger is on the screen.
+  const whileTouching = async () => {
+    await expect(older).toBeInViewport();
+    await expect(newer).toBeInViewport();
+  };
+  await swipe(page, stage, { by: -150, whileTouching });
+  await expect(viewer).toContainText('2 of 2');
+  await expect(viewer.locator('.frame img')).toHaveAttribute('alt', 'sunrise.png');
+  await expect(viewer.locator('.side')).toHaveCount(0);
+  // There is nothing after the last one.
+  await swipe(page, stage, { by: -150 });
+  await expect(viewer.locator('.side')).toHaveCount(0);
+  await expect(viewer).toContainText('2 of 2');
+  await swipe(page, stage, { by: 150 });
+  await expect(viewer).toContainText('1 of 2');
+});
+
+test('a small movement of a finger goes nowhere', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Needs a touch screen');
+  const viewer = await openTwoPictures(page);
+  const picture = viewer.locator('.frame img');
+  const before = await picture.boundingBox();
+  await swipe(page, viewer.locator('.stage'), { by: -40, pause: 300 });
+  await expect(viewer.locator('.side')).toHaveCount(0);
+  expect(await picture.boundingBox()).toEqual(before);
+  await expect(viewer).toContainText('1 of 2');
 });
 
 test('says so when a picture cannot be loaded, and tries again', async ({ page }) => {
