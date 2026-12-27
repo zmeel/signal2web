@@ -61,7 +61,9 @@ export async function removeWithFiles(
   remove: () => void
 ): Promise<void> {
   const files = inTransaction(database, () => {
-    const sql = `SELECT id FROM attachments WHERE user_id = ? AND ${condition}`;
+    // By itself, SQLite would go through all attachments of the user.
+    const sql = `SELECT id FROM attachments INDEXED BY attachments_by_message
+                 WHERE user_id = ? AND ${condition}`;
     const rows = queryAll<{ id: string }>(database, sql, userId, value);
     remove();
     return rows;
