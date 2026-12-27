@@ -204,5 +204,16 @@ export const migrations: readonly string[] = [
   `,
   `
   ALTER TABLE chats ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+  -- With the owner included, this is what SQLite chooses for a page of one chat, and for
+  -- finding the messages of a deleted chat. Before, it went through the messages of all chats.
+  DROP INDEX messages_by_time;
+  CREATE INDEX messages_by_chat ON messages (chat_id, user_id, sent_at DESC, id DESC);
+
+  -- Disappearing messages whose timer has not started. There are few of them, and the app
+  -- looks for them whenever a chat is read.
+  CREATE INDEX messages_waiting ON messages (chat_id, sent_at)
+    WHERE expires_in IS NOT NULL AND expires_at IS NULL;
   `
 ];

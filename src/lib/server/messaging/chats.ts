@@ -20,8 +20,8 @@ const selectChats = `
   SELECT id, user_id, last_message_at, sealed, is_archived, is_pinned, expires_in,
     has_new_identity, (
     SELECT count(*) FROM messages
-    WHERE messages.chat_id = chats.id AND messages.sent_at > chats.read_until
-      AND messages.is_archived = 0
+    WHERE messages.chat_id = chats.id AND messages.user_id = chats.user_id
+      AND messages.sent_at > chats.read_until AND messages.is_archived = 0
   ) AS unread
   FROM chats`;
 

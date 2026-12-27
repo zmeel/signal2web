@@ -5,7 +5,6 @@ import { listReactions } from './reactions.ts';
 
 interface MessageRow {
   id: string;
-  user_id: string;
   chat_id: string;
   sent_at: number;
   sealed: Uint8Array;
@@ -51,12 +50,18 @@ export interface PageRequest extends MessageFilter, PageStart {
 }
 
 const selectMessages = `
-  SELECT id, user_id, chat_id, sent_at, sealed, is_archived, expires_in, sealed_edit
+  SELECT id, chat_id, sent_at, sealed, is_archived, expires_in, sealed_edit
   FROM messages`;
 const start: PagePosition = { sentAt: Number.MAX_SAFE_INTEGER, id: '' };
 
-function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
-  return {
+function toSealedMessages(
+  database: Database,
+  userId: string,
+  rows: readonly MessageRow[]
+): SealedMessage[] {
+  const ids = rows.map(({ id }) => id);
+  const reactions = listReactions(database, userId, ids);
+  return rows.map((row) => ({
     id: row.id,
     chatId: row.chat_id,
     sentAt: row.sent_at,
@@ -64,8 +69,8 @@ function toSealedMessage(database: Database, row: MessageRow): SealedMessage {
     edit: row.sealed_edit && encodeBytes(row.sealed_edit),
     isArchived: row.is_archived === 1,
     expiresIn: row.expires_in,
-    reactions: listReactions(database, row.user_id, row.id)
-  };
+    reactions: reactions.get(row.id) ?? []
+  }));
 }
 
 /** Newest first, or oldest first when going on to newer messages. */
@@ -85,7 +90,7 @@ export function listMessages(
   const page = rows.slice(0, size);
   const last = page.at(-1);
   return {
-    messages: page.map((row) => toSealedMessage(database, row)),
+    messages: toSealedMessages(database, userId, page),
     next: last && rows.length > size ? `${last.sent_at}.${last.id}` : null
   };
 }
@@ -97,7 +102,7 @@ export function findMessage(
 ): SealedMessage | undefined {
   const sql = `${selectMessages} WHERE id = ? AND user_id = ?`;
   const row = queryOne<MessageRow>(database, sql, id, userId);
-  return row && toSealedMessage(database, row);
+  return row && toSealedMessages(database, userId, [row])[0];
 }
 
 export function findMessageId(
@@ -156,7 +161,8 @@ export function insertMessage(database: Database, message: NewMessage): void {
  * needed for a message that arrives late, in a part that was read before.
  */
 export function startTimers(database: Database, userId: string, chatId: string): void {
-  const sql = `UPDATE messages SET expires_at = ? + expires_in * 1000
+  const sql = `UPDATE messages INDEXED BY messages_waiting
+               SET expires_at = ? + expires_in * 1000
                WHERE user_id = ? AND chat_id = ? AND expires_in IS NOT NULL
                  AND expires_at IS NULL
                  AND sent_at <= (SELECT read_until FROM chats WHERE chats.id = chat_id)`;

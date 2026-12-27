@@ -131,7 +131,8 @@ export function attachUpload(
 }
 
 function findFirstUnread(database: Database, chatId: string): number | undefined {
-  const sql = `SELECT min(sent_at) AS first FROM messages JOIN chats ON chats.id = chat_id
+  const sql = `SELECT min(sent_at) AS first FROM messages JOIN chats
+                 ON chats.id = chat_id AND chats.user_id = messages.user_id
                WHERE chats.id = ? AND sent_at > read_until`;
   return queryOne<{ first: number | null }>(database, sql, chatId)?.first ?? undefined;
 }

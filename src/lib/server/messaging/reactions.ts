@@ -8,10 +8,23 @@ export interface StoredReaction {
   readonly sealed: Uint8Array;
 }
 
-export function listReactions(database: Database, userId: string, messageId: string): string[] {
-  const sql = `SELECT sealed FROM reactions WHERE message_id = ? AND user_id = ? ORDER BY rowid`;
-  const rows = queryAll<{ sealed: Uint8Array }>(database, sql, messageId, userId);
-  return rows.map(({ sealed }) => encodeBytes(sealed));
+/**
+ * The sealed reactions by the ID of their message, oldest first. One query for all messages
+ * together is much faster, because a page can hold hundreds of them.
+ */
+export function listReactions(
+  database: Database,
+  userId: string,
+  messageIds: readonly string[]
+): ReadonlyMap<string, string[]> {
+  const sql = `SELECT message_id AS id, sealed FROM reactions
+               WHERE message_id IN (SELECT value FROM json_each(?)) AND user_id = ?
+               ORDER BY rowid`;
+  const values = [JSON.stringify(messageIds), userId];
+  const rows = queryAll<{ id: string; sealed: Uint8Array }>(database, sql, ...values);
+  const found = new Map<string, string[]>();
+  for (const { id, sealed } of rows) found.getOrInsert(id, []).push(encodeBytes(sealed));
+  return found;
 }
 
 export function saveReaction(database: Database, reaction: StoredReaction): void {
