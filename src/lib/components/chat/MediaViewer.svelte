@@ -1,18 +1,23 @@
 <script lang="ts">
   import { formatMoment } from '#lib/client/dates.ts';
+  import { isSmallPicture } from '#lib/client/messages/media.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
+  import type { Previews } from '#lib/client/messages/previews.ts';
   import type { SharedFile } from '#lib/client/messages/shared-index.ts';
   import Attachment from './Attachment.svelte';
+  import AttachmentDetails from './AttachmentDetails.svelte';
   import IconButton from './IconButton.svelte';
   import MessageText from './MessageText.svelte';
+  import ViewedPicture from './ViewedPicture.svelte';
 
   interface Props {
     /** Newest first. */
     items: readonly SharedFile[];
+    previews: Previews;
     onshow: (message: Message) => void;
   }
 
-  let { items, onshow }: Props = $props();
+  let { items, previews, onshow }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let key = $state<string>();
@@ -20,6 +25,12 @@
   let chosenKey = $state<string>();
   const index = $derived(items.findIndex((item) => item.key === key));
   const item = $derived(items[index]);
+  /** Most people go on in the direction of older pictures. */
+  const nearby = $derived(
+    [index + 1, index - 1, index + 2]
+      .flatMap((place) => items[place]?.attachment ?? [])
+      .filter(isSmallPicture)
+  );
 
   export function open(chosen: SharedFile): void {
     key = chosen.key;
@@ -81,13 +92,24 @@
         />
         <IconButton icon="close" label="Close" onclick={() => dialog.close()} />
       </header>
-      {#key item.key}
-        <Attachment attachment={item.attachment} showsAtOnce={item.key === chosenKey} />
-      {/key}
-      {#if item.message.text}
-        <div class="text"><MessageText text={item.message.text} /></div>
-      {/if}
-      <button class="show" onclick={() => show(item.message)}>Show in chat</button>
+      <div class="stage">
+        {#if isSmallPicture(item.attachment)}
+          <ViewedPicture attachment={item.attachment} {nearby} {previews} />
+        {:else}
+          {#key item.key}
+            <Attachment attachment={item.attachment} showsAtOnce={item.key === chosenKey} />
+          {/key}
+        {/if}
+      </div>
+      <footer>
+        <div class="details">
+          {#if isSmallPicture(item.attachment)}
+            <AttachmentDetails attachment={item.attachment} />
+          {/if}
+        </div>
+        <button onclick={() => show(item.message)}>Show in chat</button>
+      </footer>
+      <div class="text"><MessageText text={item.message.text} /></div>
     </div>
   {/if}
 </dialog>
@@ -107,14 +129,45 @@
     background: rgb(0 0 0 / 0.6);
   }
 
+  /* Always the same size, so that nothing moves on the way from one picture to the next. */
   .viewer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    --height: min(60rem, 100dvh - 5rem);
+
+    display: flex;
+    flex-direction: column;
     gap: 0.75rem;
+    height: var(--height);
   }
 
-  .show {
-    justify-self: start;
+  .stage {
+    display: grid;
+    flex: 1;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  footer {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .details {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .details :global(.row) {
+    flex-wrap: nowrap;
+  }
+
+  .details :global(.name) {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   header {
@@ -138,9 +191,9 @@
     white-space: nowrap;
   }
 
-  /* As large as possible, with everything else still on the screen. */
-  dialog :global(:is(img, video)) {
-    max-height: calc(100dvh - 20rem);
+  /* A video comes with its own name and buttons, which have to fit as well. */
+  .stage :global(video) {
+    max-height: calc(var(--height) - 15rem);
     margin-inline: auto;
   }
 
@@ -149,7 +202,25 @@
   }
 
   .text {
-    max-height: 5rem;
+    flex: none;
+    height: 3rem;
     overflow-y: auto;
+  }
+
+  /* On a phone, only some dates need a second line. */
+  @media (max-width: 30rem) {
+    .titles p {
+      min-height: 2lh;
+    }
+  }
+
+  @media (max-height: 30rem) {
+    .viewer {
+      gap: 0.35rem;
+    }
+
+    .text {
+      height: 1.5rem;
+    }
   }
 </style>

@@ -37,6 +37,17 @@ test('skips what is no longer wanted when it is its turn', async () => {
   expect(work).not.toHaveBeenCalled();
 });
 
+test('does first what somebody is waiting for', async () => {
+  const queue = new PacedQueue({ atOnce: 1, perMinute: 100 });
+  const order: string[] = [];
+  const work = (name: string) => async () => void order.push(name);
+  void queue.add(() => wait(10), never);
+  void queue.add(work('ordinary'), never);
+  void queue.add(work('urgent'), never, 'first');
+  await vi.advanceTimersByTimeAsync(10);
+  expect(order).toEqual(['urgent', 'ordinary']);
+});
+
 test('waits when the maximum of a minute is reached', async () => {
   const queue = new PacedQueue({ atOnce: 5, perMinute: 3 });
   const work = vi.fn(async () => undefined);

@@ -4,6 +4,9 @@ interface Job {
   readonly skip: () => void;
 }
 
+/** Where to join the queue. Somebody is waiting for what goes first. */
+export type Place = 'first' | 'last';
+
 const minute = 60_000;
 
 /** Does work in order, a few things at a time and with a maximum per minute. */
@@ -21,10 +24,16 @@ export class PacedQueue {
   }
 
   /** Gives nothing back when the work was no longer wanted before it was its turn. */
-  add<Result>(work: () => Promise<Result>, signal: AbortSignal): Promise<Result | undefined> {
+  add<Result>(
+    work: () => Promise<Result>,
+    signal: AbortSignal,
+    place: Place = 'last'
+  ): Promise<Result | undefined> {
     return new Promise((resolve, reject) => {
       const start = () => work().then(resolve, reject);
-      this.#waiting.push({ signal, start, skip: () => resolve(undefined) });
+      const job = { signal, start, skip: () => resolve(undefined) };
+      if (place === 'first') this.#waiting.unshift(job);
+      else this.#waiting.push(job);
       this.#continue();
     });
   }

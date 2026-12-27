@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectAccessible } from './support/accessible.ts';
 import {
   chatButton,
@@ -78,6 +78,59 @@ test('looks through pictures with the keyboard', async ({ page, isMobile }) => {
   await expect(viewer).toBeHidden();
   await page.getByRole('button', { name: 'Back to the chat' }).click();
   await expect(messageField(page)).toBeFocused();
+});
+
+/** Notices every moment without a picture, however short. */
+async function watchForGaps(frames: Locator): Promise<void> {
+  await frames.evaluate((frame) => {
+    new MutationObserver(() => {
+      if (!frame.querySelector('img')) frame.dataset['wasEmpty'] = 'yes';
+    }).observe(frame, { childList: true });
+  });
+}
+
+/** Opens two pictures, of which the newest is on the screen. */
+async function openTwoPictures(page: Page): Promise<Locator> {
+  await openDemo(page);
+  await openChat(page, 'Joost Demo');
+  await sendPicture(page, 'newer.png');
+  await openShared(page);
+  await expect(mediaTiles(page).locator('img')).toHaveCount(2);
+  await mediaTiles(page).first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByRole('img', { name: 'newer.png' })).toBeVisible();
+  return viewer;
+}
+
+test('going to another picture moves nothing, and does not fetch it again', async ({ page }) => {
+  const viewer = await openTwoPictures(page);
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  const next = viewer.getByRole('button', { name: 'Next' });
+  const fixed = [viewer, next, viewer.locator('.stage')];
+  const places = () => Promise.all(fixed.map((element) => element.boundingBox()));
+  const before = await places();
+  await watchForGaps(viewer.locator('.frame'));
+  await next.click();
+  await expect(viewer.getByRole('img', { name: 'sunrise.png' })).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'newer.png' })).toHaveCount(0);
+  await expect(viewer.locator('.frame')).not.toHaveAttribute('data-was-empty');
+  expect(await places()).toEqual(before);
+  expect(requests.filter((address) => address.includes('/api/attachments/'))).toEqual([]);
+});
+
+test('says so when a picture cannot be loaded, and tries again', async ({ page }) => {
+  await openDemo(page);
+  await openChat(page, 'Joost Demo');
+  await page.route('**/api/attachments/*', (route) => route.abort());
+  await openShared(page);
+  await mediaTiles(page).first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByText('This picture could not be loaded.')).toBeVisible();
+  await page.unroute('**/api/attachments/*');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await mediaTiles(page).first().click();
+  await expect(viewer.getByRole('img', { name: 'sunrise.png' })).toBeVisible();
 });
 
 test('another chat can be opened from the page with media', async ({ page, isMobile }) => {
