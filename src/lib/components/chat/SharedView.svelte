@@ -110,7 +110,7 @@
       {/if}
     </div>
   </div>
-  <MediaViewer bind:this={viewer} items={shared.media} onshow={onopen} />
+  <MediaViewer bind:this={viewer} items={shared.media} {previews} onshow={onopen} />
 </Pane>
 
 <style>

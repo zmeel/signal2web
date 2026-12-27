@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { fetchMedia, saveAttachment, type Media } from '#lib/client/messages/attachments.ts';
+  import { fetchMedia, type Media } from '#lib/client/messages/attachments.ts';
   import { claimsToBeMedia, isSmallPicture } from '#lib/client/messages/media.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
   import type { AttachmentContent } from '#lib/shared/messages.ts';
+  import AttachmentDetails from './AttachmentDetails.svelte';
 
   interface Props {
     attachment: AttachmentContent;
@@ -33,12 +34,6 @@
     else canPreview = false;
   }
 
-  function formatSize(size: number): string {
-    const megabytes = size / 1024 / 1024;
-    if (megabytes >= 0.95) return `${megabytes.toFixed(1)} MB`;
-    return `${Math.max(1, Math.round(size / 1024))} kB`;
-  }
-
   onMount(() => {
     if (canPreview && (showsAtOnce || isSmallPicture(attachment))) void task.run(show);
   });
@@ -57,17 +52,13 @@
     {:else if media?.kind === 'audio'}
       <audio src={address} controls aria-label={attachment.name}></audio>
     {/if}
-    <div class="row">
-      <span class="muted name"><bdi>{attachment.name}</bdi> · {formatSize(attachment.size)}</span>
+    <AttachmentDetails {attachment}>
       {#if canPreview && !media}
         <button disabled={task.isRunning} onclick={() => task.run(show)}>
           Show <span class="visually-hidden">{attachment.name}</span>
         </button>
       {/if}
-      <button disabled={task.isRunning} onclick={() => task.run(() => saveAttachment(attachment))}>
-        Save <span class="visually-hidden">{attachment.name}</span>
-      </button>
-    </div>
+    </AttachmentDetails>
     <FailureMessage message={task.failure} />
   {/if}
 </div>
@@ -88,18 +79,5 @@
 
   audio {
     max-width: 100%;
-  }
-
-  .name {
-    flex: 1;
-    min-width: 8rem;
-    overflow-wrap: anywhere;
-  }
-
-  button {
-    min-height: 2rem;
-    padding: 0.15rem 0.75rem;
-    background: none;
-    font-size: 0.875rem;
   }
 </style>

@@ -1,5 +1,5 @@
 import type { StoredFile } from '#lib/shared/messages.ts';
-import { PacedQueue } from '../paced-queue.ts';
+import { PacedQueue, type Place } from '../paced-queue.ts';
 import { fetchMedia } from './attachments.ts';
 
 const maximumKept = 100 * 1024 * 1024;
@@ -15,7 +15,7 @@ export class Previews {
   #size = 0;
 
   /** Gives nothing back when it is not a picture, or no longer wanted. */
-  async get(file: StoredFile, signal: AbortSignal): Promise<Blob | undefined> {
+  async get(file: StoredFile, signal: AbortSignal, place?: Place): Promise<Blob | undefined> {
     const kept = this.#kept.get(file.id);
     if (kept) {
       // Moves to the end, so that it is the last one to go.
@@ -23,7 +23,7 @@ export class Previews {
       this.#kept.set(file.id, kept);
       return kept;
     }
-    const media = await this.#queue.add(() => fetchMedia(file), signal);
+    const media = await this.#queue.add(() => fetchMedia(file), signal, place);
     if (media?.kind !== 'image') return undefined;
     this.#keep(file.id, media.blob);
     return media.blob;
