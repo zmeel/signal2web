@@ -215,5 +215,18 @@ export const migrations: readonly string[] = [
   -- looks for them whenever a chat is read.
   CREATE INDEX messages_waiting ON messages (chat_id, sent_at)
     WHERE expires_in IS NOT NULL AND expires_at IS NULL;
+  `,
+  `
+  -- A user's private key, locked with a PIN and a key that never leaves one browser.
+  CREATE TABLE device_pins (
+    id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    verifier_hash BLOB NOT NULL,
+    ciphertext BLOB NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    last_used_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id)
+  ) STRICT;
   `
 ];

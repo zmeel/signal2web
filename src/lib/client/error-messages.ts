@@ -1,4 +1,5 @@
 import { ApiError, type ApiErrorCode } from './api.ts';
+import { DeviceStoreError } from './keys/device-store.ts';
 import { WrongSecretError } from './keys/key-pair.ts';
 
 const messages: Record<ApiErrorCode, string> = {
@@ -19,6 +20,8 @@ const messages: Record<ApiErrorCode, string> = {
   linking_too_often: 'You started linking too often without finishing. Try again in an hour.',
   linking_busy: 'Another link is still being handled. Try again in a few minutes.',
   wrong_code: 'That code is not correct. Check the message in Note to Self.',
+  wrong_pin: 'That PIN is not correct. After five wrong attempts in a row, it stops working.',
+  pin_blocked: 'This PIN no longer works. Unlock another way, and set a new PIN in the settings.',
   identity_changed: 'The safety number of this contact changed. Accept it first.',
   too_late: 'Signal only allows this during the first 24 hours.',
   too_large: 'That is too large. The files of a message can be 100 MB together.',
@@ -39,6 +42,8 @@ const cancelled = new Set(['NotAllowedError', 'AbortError']);
 export function describeFailure(error: unknown): string {
   if (error instanceof ApiError) return messages[error.code];
   if (error instanceof WrongSecretError) return 'That is not correct. Check it and try again.';
+  if (error instanceof DeviceStoreError)
+    return 'This browser cannot keep a PIN. Private windows often do not allow it.';
   if (error instanceof Error) {
     if (cancelled.has(error.name)) return 'The passkey request was cancelled. Try again.';
     if (error.name === 'InvalidStateError')

@@ -1,6 +1,7 @@
 import type { WebAuthnCredential } from '@simplewebauthn/server';
 import type { Database } from '../storage/database.ts';
 import { execute } from '../storage/database.ts';
+import { deleteAllDevicePins } from './device-pins.ts';
 import { deleteKeyWraps, saveKeyWrap, setPublicKey } from './key-wraps.ts';
 import { deleteAllPasskeys, insertPasskey } from './passkeys.ts';
 import { deleteAllSessions } from './sessions.ts';
@@ -53,6 +54,7 @@ export function replaceCredentials(
 export function removeCredentials(database: Database, userId: string): void {
   deleteAllSessions(database, userId);
   deleteKeyWraps(database, userId);
+  deleteAllDevicePins(database, userId);
   deleteAllPasskeys(database, userId);
   const sql = 'UPDATE users SET public_key = NULL, recovery_verifier_hash = NULL WHERE id = ?';
   execute(database, sql, userId);
