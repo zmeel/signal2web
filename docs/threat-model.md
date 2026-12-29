@@ -7,14 +7,14 @@ done in the [README](../README.md#status).
 
 ## What we protect
 
-| Asset                                          | Why it matters                                     |
-| ---------------------------------------------- | -------------------------------------------------- |
-| Message text, attachments, reactions           | The private content itself                         |
-| Contacts, groups, phone numbers                | Show who talks to whom                             |
-| Signal device keys (held by signal-cli)        | Allow reading new messages and sending as the user |
-| User private keys, recovery codes, passphrases | Unlock stored history                              |
-| Sessions and passkeys                          | Give access to an account                          |
-| Server master key                              | Protects operational data in the database          |
+| Asset                                                | Why it matters                                     |
+| ---------------------------------------------------- | -------------------------------------------------- |
+| Message text, attachments, reactions                 | The private content itself                         |
+| Contacts, groups, phone numbers                      | Show who talks to whom                             |
+| Signal device keys (held by signal-cli)              | Allow reading new messages and sending as the user |
+| User private keys, recovery codes, passphrases, PINs | Unlock stored history                              |
+| Sessions and passkeys                                | Give access to an account                          |
+| Server master key                                    | Protects operational data in the database          |
 
 ## Trust boundaries
 
@@ -132,9 +132,14 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
 - A stolen, unlocked browser gives access to what its user can see until the page
   is closed or the session is revoked. Adding or replacing credentials still
   needs the passkey.
-- A passphrase is the only unlock method that could be guessed. The server hands out
+- A passphrase could be guessed by someone with enough computers. The server hands out
   the key locked with it only within ten minutes of a passkey check, so a session
   stolen later is not enough to start guessing.
+- A PIN is optional, for each browser separately, and short, so it does not rely on being
+  hard to guess. The browser mixes it with a key that scripts cannot read out, and the
+  server hands out the locked private key only for the right PIN. After five wrong
+  attempts in a row it deletes that copy. The server never receives the PIN. Someone who
+  has both the browser's files and the database can try all PINs quickly.
 - Names that mix Latin with another alphabet are refused, because they can imitate an
   existing name. A name written entirely in another alphabet can still look similar.
 - The server seals messages with the user's public key, but cannot sign them. Someone

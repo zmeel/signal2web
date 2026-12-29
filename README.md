@@ -67,6 +67,7 @@ can [import older messages](#importing-older-messages) yourself.
 - [Linking Signal](#linking-signal)
 - [Importing older messages](#importing-older-messages)
 - [Passkeys that unlock messages](#passkeys-that-unlock-messages)
+- [A PIN on your own devices](#a-pin-on-your-own-devices)
 - [Notifications](#notifications)
 - [Updates](#updates)
 - [Backup and restore](#backup-and-restore)
@@ -281,6 +282,19 @@ you in, and your passphrase unlocks your messages.
 
 To avoid typing the passphrase, add a second passkey under **Settings > Passkeys** with **Add on
 this device**. The list shows which passkeys only sign you in.
+
+## A PIN on your own devices
+
+Messages lock whenever the page closes. On a device of your own, a PIN of 4 to 12 digits is a
+quicker way to unlock them: **Settings > PIN on your own devices > Set a PIN for this device**.
+
+- **It works in that browser only,** and you still sign in with your passkey when your session
+  has ended.
+- **Five wrong attempts in a row** remove the PIN. Unlock with your passkey, passphrase or
+  recovery code, and set a new one.
+- **Lost a device?** Remove its PIN in the settings on another device, and sign it out there too.
+- **Clearing the data of the browser** also removes the PIN. Safari does that by itself for sites
+  that you have not used for a while, unless the site is on the Home Screen.
 
 ## Notifications
 

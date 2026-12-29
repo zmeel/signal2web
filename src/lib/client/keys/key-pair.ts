@@ -1,6 +1,6 @@
 import { decode, encode, loadSodium, type Sodium } from './sodium.ts';
 
-export type WrapMethod = 'passkey' | 'passphrase' | 'recovery';
+export type WrapMethod = 'passkey' | 'passphrase' | 'recovery' | 'pin';
 
 export interface KeyPair {
   readonly publicKey: Uint8Array;

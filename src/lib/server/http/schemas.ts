@@ -53,6 +53,10 @@ export const recoveryStart = z.object({ verifier: token });
 export const recoveryKeys = z.object({ verifier: token, wrap: keyWrap });
 export const passphraseKeys = z.object({ salt: bytes(16), wrap: keyWrap });
 
+const id = z.string().regex(/^[\w-]{22}$/);
+export const devicePin = z.object({ id, verifier: token, wrap: keyWrap });
+export const pinAttempt = z.object({ verifier: token });
+
 /**
  * Checks the parts of a WebAuthn response that matter to us; the library verifies
  * the content. Extension results are dropped, because they are the one place where
@@ -124,7 +128,6 @@ export const pagePosition = z
   })
   .optional();
 
-const id = z.string().regex(/^[\w-]{22}$/);
 const address = z.string().min(1).max(200);
 const timestamp = z.number().int().positive();
 const messageReference = { author: address.nullable(), sentAt: timestamp };

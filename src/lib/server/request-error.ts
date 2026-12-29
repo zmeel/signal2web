@@ -16,6 +16,8 @@ const statusByCode = {
   linking_too_often: 429,
   not_linked: 409,
   wrong_code: 400,
+  wrong_pin: 400,
+  pin_blocked: 409,
   identity_changed: 409,
   too_late: 409,
   too_large: 413,

@@ -1,45 +1,42 @@
 <script lang="ts">
-  import { confirmIdentity, withRecentSignIn } from '#lib/client/sign-in.ts';
-  import { Task } from '#lib/client/task.svelte.ts';
-  import { unlockWithPassphrase, unlockWithRecoveryCode } from '#lib/client/unlock.ts';
-  import { normaliseRecoveryCode } from '#lib/client/keys/recovery-code.ts';
+  import { onMount } from 'svelte';
+  import { page } from '$app/state';
+  import { findDeviceKey } from '#lib/client/device-pin.ts';
+  import { deleteDeviceKey, type DeviceKey } from '#lib/client/keys/device-store.ts';
   import FailureMessage from './FailureMessage.svelte';
+  import OtherUnlock from './OtherUnlock.svelte';
+  import PinUnlock from './PinUnlock.svelte';
 
-  const task = new Task();
-  let secret = $state('');
-  let hint = $state('');
+  /** Only the browser knows whether it has a PIN, so at first the page asks for nothing. */
+  let isLooking = $state(true);
+  let deviceKey = $state.raw<DeviceKey>();
+  let reason = $state('');
 
-  async function useSecret() {
-    // A complete recovery code cannot be mistaken for anything else, so one field is enough.
-    if (normaliseRecoveryCode(secret)) await unlockWithRecoveryCode(secret);
-    else await withRecentSignIn(() => unlockWithPassphrase(secret));
+  onMount(async () => {
+    if (page.data.user) deviceKey = await findDeviceKey(page.data.user.id);
+    isLooking = false;
+  });
+
+  function useOther() {
+    deviceKey = undefined;
   }
 
-  async function usePasskey() {
-    hint = '';
-    if (await confirmIdentity()) return;
-    hint = 'This passkey cannot unlock messages. Use your passphrase or recovery code.';
-  }
-
-  function submit(event: SubmitEvent) {
-    event.preventDefault();
-    hint = '';
-    return task.run(useSecret);
+  function forgetPin(why: string) {
+    reason = why;
+    deviceKey = undefined;
+    // If this fails, the page only asks for the PIN once more.
+    if (page.data.user) void deleteDeviceKey(page.data.user.id).catch(() => undefined);
   }
 </script>
 
 <section class="card stack" aria-labelledby="unlock-title">
   <h2 id="unlock-title">Your messages are locked</h2>
   <p>Only you can unlock them. They lock again when you close or reload this page.</p>
-  <button class="primary" disabled={task.isRunning} onclick={() => task.run(usePasskey)}>
-    Unlock with passkey
-  </button>
-  <form class="stack" onsubmit={submit}>
-    <label>
-      Or enter your passphrase or recovery code
-      <input type="password" autocomplete="current-password" required bind:value={secret} />
-    </label>
-    <button disabled={task.isRunning}>Unlock</button>
-  </form>
-  <FailureMessage message={hint || task.failure} />
+  {#if deviceKey}
+    <PinUnlock {deviceKey} onother={useOther} ongone={forgetPin} />
+  {:else if !isLooking}
+    <FailureMessage message={reason} />
+    <OtherUnlock />
+    <p class="muted">On your own devices, you can set a short PIN for this in the settings.</p>
+  {/if}
 </section>

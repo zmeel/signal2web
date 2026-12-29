@@ -4,6 +4,7 @@
   import ActivityList from '#lib/components/ActivityList.svelte';
   import NotificationSettings from './NotificationSettings.svelte';
   import PasskeySettings from './PasskeySettings.svelte';
+  import PinSettings from './PinSettings.svelte';
   import SessionSettings from './SessionSettings.svelte';
   import SignalSettings from './SignalSettings.svelte';
   import ThemeSettings from './ThemeSettings.svelte';
@@ -22,6 +23,7 @@
   </section>
   <PasskeySettings passkeys={data.passkeys} />
   <UnlockSettings />
+  <PinSettings userId={data.userId} pins={data.devicePins} />
   <NotificationSettings userId={data.userId} push={data.push} />
   <ThemeSettings />
   <SessionSettings sessions={data.sessions} currentId={data.currentSessionId} />
