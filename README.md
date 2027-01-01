@@ -144,6 +144,20 @@ existing passkey useless.
 sudo cp .env.example .env
 ```
 
+```bash
+sudo chmod 600 .env
+```
+
+Check that nobody else can read your settings and the master key:
+
+```bash
+sudo ls -l .env secrets/master.key
+```
+
+The lines have to start with `-rw-------` and `-r--------`, without a `+` behind it. A `+` means
+that the folder passes on access rules of its own, as some NAS systems do. Running `chmod` again
+on that file removes them.
+
 **6. Start.** The first time takes several minutes, because the app is built on your machine:
 
 ```bash

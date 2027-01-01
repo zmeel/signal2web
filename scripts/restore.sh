@@ -18,7 +18,11 @@ require_root
 umask 077
 # On a new machine, the settings come first: they say where the data belongs.
 if [ ! -f .env ]; then
-  tar --extract --file "$file" .env 2>/dev/null || echo 'This backup contains no settings.'
+  if tar --extract --file "$file" .env 2>/dev/null; then
+    chmod 600 .env
+  else
+    echo 'This backup contains no settings.'
+  fi
 fi
 data=$(find_data_root)
 [ -f "$data/secrets/master.key" ] ||

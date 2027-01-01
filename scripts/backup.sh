@@ -47,6 +47,9 @@ if [ -n "$running" ]; then docker compose stop; fi
 
 settings=()
 if [ -f .env ]; then settings=(-C "$project" .env); fi
+# Some NAS systems give new files the access rules of their folder, whatever umask says.
+: >"$file.partial"
+chmod 600 "$file.partial"
 tar --create --numeric-owner --file "$file.partial" \
   -C "$data" app-data signal-data "${settings[@]}"
 tar --list --file "$file.partial" >/dev/null

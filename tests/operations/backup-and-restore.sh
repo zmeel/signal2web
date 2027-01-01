@@ -18,6 +18,8 @@ export DATA_ROOT="$work/data" ORIGIN=https://chat.example.com APP_PORT=3999
 trap 'docker compose down; rm -rf "$work"' EXIT
 
 mkdir -p "$DATA_ROOT"/{app-data,signal-data,secrets} "$work/backups"
+# Like a NAS that lets everyone read new files in a shared folder, whatever umask says.
+setfacl --default --modify u::rwx,g::rwx,o::rwx "$work/backups"
 openssl rand -base64 32 >"$DATA_ROOT/secrets/master.key"
 chown -R 10001:10001 "$DATA_ROOT"/{app-data,secrets}
 chown -R 1000:1000 "$DATA_ROOT/signal-data"
