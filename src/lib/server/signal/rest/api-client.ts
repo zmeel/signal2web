@@ -20,7 +20,9 @@ export const longTimeout = 5 * minute;
 async function toError(response: Response): Promise<SignalApiError> {
   const explanation = await response.text();
   if (response.status >= 500) return new SignalApiError('unavailable');
-  if (response.status === 404) return new SignalApiError('missing');
+  // The service uses a different status for a person without a photo than for a group.
+  const isMissing = response.status === 404 || /no avatar found/i.test(explanation);
+  if (isMissing) return new SignalApiError('missing');
   return new SignalApiError(/untrusted/i.test(explanation) ? 'untrusted_identity' : 'refused');
 }
 

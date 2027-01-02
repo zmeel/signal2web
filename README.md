@@ -37,6 +37,7 @@ new messages. Use an installation only if you trust the person who runs it.
 ## What it does
 
 - Chats and groups, with replies, reactions, links and attachments
+- Shows the photos that your contacts and groups have in Signal
 - Shows whether your messages were delivered and read, and in a group by whom
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
@@ -67,6 +68,7 @@ can [import older messages](#importing-older-messages) yourself.
 - [Setup](#setup)
 - [HTTPS and your proxy](#https-and-your-proxy)
 - [Linking Signal](#linking-signal)
+- [Photos of contacts and groups](#photos-of-contacts-and-groups)
 - [Delivered and read](#delivered-and-read)
 - [Importing older messages](#importing-older-messages)
 - [Chats from WhatsApp](#chats-from-whatsapp)
@@ -264,6 +266,17 @@ a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the
 ```bash
 sudo docker compose logs signal
 ```
+
+## Photos of contacts and groups
+
+Chats, and messages in groups, show the photo that somebody has set in Signal. Without one, or
+if you may not see it in Signal, you see the initials of the name.
+
+- **A new photo can take some hours to appear.** Signal profiles are refreshed a few times a day.
+  Reload the page to see it.
+- **Pictures from the address book of your phone** are not used.
+- **The photo of a group** can be missing at first. It comes when the group changes, or after you
+  send a message to it.
 
 ## Delivered and read
 

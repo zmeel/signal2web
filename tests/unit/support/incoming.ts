@@ -21,6 +21,7 @@ const silentGateway = {
   deleteForEveryone: async () => {},
   confirmRead: async () => {},
   listContacts: async () => ({ contacts: [], isComplete: true }),
+  readPhoto: async () => undefined,
   acceptIdentity: async () => {},
   deleteLeftovers: async () => {}
 };

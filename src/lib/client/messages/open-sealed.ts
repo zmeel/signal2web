@@ -41,9 +41,15 @@ export function parseSafely<Content>(text: string): Content {
 }
 
 export async function openSealed<Content>(sealed: string, keyPair: KeyPair): Promise<Content> {
+  return openSealedBytes<Content>(decode(await loadSodium(), sealed), keyPair);
+}
+
+export async function openSealedBytes<Content>(
+  sealed: Uint8Array,
+  { publicKey, privateKey }: KeyPair
+): Promise<Content> {
   const sodium = await loadSodium();
-  const { publicKey, privateKey } = keyPair;
-  const bytes = sodium.crypto_box_seal_open(decode(sodium, sealed), publicKey, privateKey);
+  const bytes = sodium.crypto_box_seal_open(sealed, publicKey, privateKey);
   return parseSafely<Content>(sodium.to_string(bytes));
 }
 

@@ -13,6 +13,8 @@ export interface SignalGateway {
   confirmRead(accountId: string, messages: readonly ReadMessage[]): Promise<void>;
   /** Everyone the user can write to. */
   listContacts(accountId: string): Promise<ContactList>;
+  /** The photo that a contact or group has in Signal. Gives nothing for anyone unknown. */
+  readPhoto(accountId: string, address: string): Promise<Uint8Array | undefined>;
   /** Accepts the new encryption key of a contact. */
   acceptIdentity(accountId: string, address: string): Promise<void>;
   readAttachment(id: string): AsyncIterable<Uint8Array>;

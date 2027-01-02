@@ -127,6 +127,18 @@ export class RestGateway implements SignalGateway, SignalDevices {
     return this.#directory.contacts(accountId);
   }
 
+  async readPhoto(accountId: string, address: string): Promise<Uint8Array | undefined> {
+    const path = await this.#directory.photoPath(accountId, address);
+    if (!path) return undefined;
+    try {
+      const response = await this.#api.send({ method: 'GET', path });
+      return new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      if (error instanceof SignalApiError && error.reason === 'missing') return undefined;
+      throw error;
+    }
+  }
+
   async acceptIdentity(accountId: string, address: string): Promise<void> {
     const path = ['v1', 'identities', accountId, 'trust', address];
     await this.#api.send({ method: 'PUT', path, body: { trust_all_known_keys: true } });

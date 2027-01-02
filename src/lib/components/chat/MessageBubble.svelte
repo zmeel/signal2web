@@ -2,10 +2,12 @@
   import { formatDuration, formatMoment, formatTime } from '#lib/client/dates.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { noticeNames, ownReaction } from '#lib/client/messages/outgoing.ts';
+  import Avatar from './Avatar.svelte';
   import Attachment from './Attachment.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import MessageText from './MessageText.svelte';
+  import { usePhotos } from './photos-context.ts';
   import QuoteBlock from './QuoteBlock.svelte';
   import ReactionList from './ReactionList.svelte';
   import ReactionPicker from './ReactionPicker.svelte';
@@ -47,6 +49,7 @@
     ...on
   }: Props = $props();
 
+  const hasPhotos = usePhotos() !== undefined;
   const quote = $derived(message.quote);
   const quotedId = $derived(quote?.messageId);
   const tabindex = $derived(isCurrent ? 0 : -1);
@@ -93,7 +96,12 @@
 <div class={{ line: true, own: !message.author }}>
   <div class={{ bubble: true, highlighted: isHighlighted }}>
     {#if chatTitle}<p class="origin"><bdi>{chatTitle}</bdi></p>{/if}
-    <strong class={{ 'visually-hidden': !showsAuthor }}><bdi>{authorName}</bdi></strong>
+    <strong class={{ 'visually-hidden': !showsAuthor }}>
+      {#if showsAuthor && hasPhotos && message.author}
+        <Avatar name={authorName} address={message.author.address} isSmall />
+      {/if}
+      <bdi>{authorName}</bdi>
+    </strong>
     {#if quote}
       <QuoteBlock
         authorName={quote.author?.name}
@@ -181,7 +189,15 @@
   }
 
   strong {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
     font-size: 0.875rem;
+  }
+
+  strong bdi {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .facts {

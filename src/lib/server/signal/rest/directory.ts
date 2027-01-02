@@ -11,6 +11,7 @@ import {
   type ContactList
 } from '../gateway.ts';
 import { longTimeout, type ApiClient } from './api-client.ts';
+import { SignalApiError } from '../signal-api-error.ts';
 import type { Address } from './payload-schema.ts';
 import { SlowSource } from './slow-source.ts';
 
@@ -21,7 +22,10 @@ const contactSchema = z.object({
   username: z.string(),
   nickname: z.object({ name: z.string() }).partial().nullish(),
   // The service has a field "profile_name" too, but always leaves it empty.
-  profile: z.object({ given_name: z.string(), lastname: z.string() }).partial().nullish(),
+  profile: z
+    .object({ given_name: z.string(), lastname: z.string(), has_avatar: z.boolean() })
+    .partial()
+    .nullish(),
   blocked: z.boolean()
 });
 type ApiContact = z.infer<typeof contactSchema>;
@@ -39,8 +43,8 @@ type ApiGroup = z.infer<typeof groupSchema>;
 interface Sources {
   /** People in the user's contact list. */
   readonly contacts: SlowSource<ApiContact[]>;
-  /** The names of everyone the account ever came across, such as members of groups. */
-  readonly names: SlowSource<ReadonlyMap<string, string>>;
+  /** Everyone the account ever came across, such as members of groups, by address. */
+  readonly everyone: SlowSource<ReadonlyMap<string, ApiContact>>;
   readonly groups: SlowSource<ApiGroup[]>;
   /** The names that were passed on already, by address. */
   readonly reported: Map<string, string>;
@@ -50,6 +54,9 @@ interface Sources {
 const patienceForNames = 5 * second;
 /** The browser asks again when the list is not complete yet. */
 const patienceForContacts = 5 * second;
+
+/** Longer, because only the photo itself has to wait for this. */
+const patienceForPhotos = 20 * second;
 
 export const noteToSelf = 'Note to Self';
 
@@ -73,14 +80,14 @@ function isAddressOf({ uuid, number }: ApiContact, address: string): boolean {
   return uuid.toLowerCase() === address || number === address;
 }
 
-function namesByAddress(contacts: readonly ApiContact[]): Map<string, string> {
-  const names = new Map<string, string>();
+function byAddress(contacts: readonly ApiContact[]): Map<string, ApiContact> {
+  const people = new Map<string, ApiContact>();
   for (const contact of contacts) {
     for (const key of [contact.uuid.toLowerCase(), contact.number]) {
-      if (key) names.set(key, nameOf(contact));
+      if (key) people.set(key, contact);
     }
   }
-  return names;
+  return people;
 }
 
 type NamesListener = (contacts: readonly Contact[]) => void;
@@ -110,8 +117,8 @@ export class Directory {
 
   /** For when names or groups have changed. */
   reload(accountId: string): void {
-    const { contacts, names, groups } = this.#of(accountId);
-    for (const source of [contacts, names, groups]) source.expire();
+    const { contacts, everyone, groups } = this.#of(accountId);
+    for (const source of [contacts, everyone, groups]) source.expire();
     void this.#loadAll(accountId);
   }
 
@@ -157,22 +164,48 @@ export class Directory {
     };
   }
 
+  /**
+   * Where the service keeps the photo of somebody. All accounts share that place, so this
+   * gives nothing if the account itself does not know that there is a photo.
+   */
+  async photoPath(accountId: string, address: string): Promise<string[] | undefined> {
+    const { contacts, everyone, groups } = this.#of(accountId);
+    if (address.startsWith(groupPrefix)) {
+      const isKnown = (await this.#require(groups)).some(({ id }) => id === address);
+      return isKnown ? ['v1', 'groups', accountId, address, 'avatar'] : undefined;
+    }
+    const contact = (await this.#require(contacts)).find((one) => isAddressOf(one, address));
+    const person = contact ?? (await this.#require(everyone)).get(address);
+    return person?.profile?.has_avatar
+      ? ['v1', 'contacts', accountId, address, 'avatar']
+      : undefined;
+  }
+
+  /** For when there is no answer possible without it. */
+  async #require<Value>(source: SlowSource<Value>): Promise<Value> {
+    await this.#refresh(source, hour, patienceForPhotos);
+    if (source.latest === undefined) throw new SignalApiError('unavailable');
+    return source.latest;
+  }
+
   async #loadAll(accountId: string): Promise<void> {
-    const { contacts, names, groups } = this.#of(accountId);
+    const { contacts, everyone, groups } = this.#of(accountId);
     // In turn, because each of these can lead to many questions to Signal.
-    for (const source of [contacts, groups, names]) {
+    for (const source of [contacts, groups, everyone]) {
       await this.#refresh(source, hour, longTimeout);
     }
   }
 
   async #findName(accountId: string, key: string): Promise<string> {
     if (key === accountId) return noteToSelf;
-    const { contacts, names } = this.#of(accountId);
+    const { contacts, everyone } = this.#of(accountId);
     await this.#refresh(contacts, hour, patienceForNames);
     const contact = contacts.latest?.find((one) => isAddressOf(one, key));
     if (contact) return nameOf(contact);
-    await this.#refresh(names, names.latest?.has(key) ? hour : minute, patienceForNames);
-    return names.latest?.get(key) ?? (key.startsWith('+') ? key : unknownContact);
+    await this.#refresh(everyone, everyone.latest?.has(key) ? hour : minute, patienceForNames);
+    const person = everyone.latest?.get(key);
+    if (person) return nameOf(person);
+    return key.startsWith('+') ? key : unknownContact;
   }
 
   #of(accountId: string): Sources {
@@ -180,7 +213,7 @@ export class Directory {
     if (known) return known;
     const sources: Sources = {
       contacts: new SlowSource(() => this.#loadPeople(accountId, false)),
-      names: new SlowSource(async () => namesByAddress(await this.#loadPeople(accountId, true))),
+      everyone: new SlowSource(async () => byAddress(await this.#loadPeople(accountId, true))),
       groups: new SlowSource(() => this.#loadGroups(accountId)),
       reported: new Map()
     };

@@ -68,6 +68,13 @@ export interface ReceiptCounts {
   readonly read: number;
 }
 
+/** The photo of a contact or group. */
+export interface PhotoContent {
+  readonly address: string;
+  /** Encoded as text. */
+  readonly image: string;
+}
+
 export interface AttachmentContent {
   readonly name: string;
   /** Claimed by the sender, so never trusted for deciding how to display the file. */

@@ -6,6 +6,7 @@
   import { goBack } from '#lib/client/go-back.ts';
   import type { KeyPair } from '#lib/client/keys/key-pair.ts';
   import { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
+  import { Photos } from '#lib/client/messages/photos.ts';
   import { MessageSearch } from '#lib/client/messages/message-search.svelte.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { unlockedKey } from '#lib/client/unlocked-key.svelte.ts';
@@ -13,6 +14,7 @@
   import ChatShared from './ChatShared.svelte';
   import ConversationView from './ConversationView.svelte';
   import NewChatDialog from './NewChatDialog.svelte';
+  import { providePhotos } from './photos-context.ts';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import Sidebar from './Sidebar.svelte';
 
@@ -20,6 +22,8 @@
 
   // The key cannot change while this component exists.
   const mailbox = (() => new Mailbox(keyPair, endSession))();
+  const photos = (() => new Photos(keyPair))();
+  providePhotos(photos);
   const search = new MessageSearch(mailbox);
   let startFrom = $state.raw<Message>();
   let newChat: NewChatDialog;
@@ -91,7 +95,7 @@
   }
 
   onMount(() => {
-    const stops = [mailbox.addListener(search), mailbox.connect()];
+    const stops = [mailbox.addListener(search), mailbox.connect(), () => photos.release()];
     return () => stops.forEach((stop) => stop());
   });
 </script>

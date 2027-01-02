@@ -165,6 +165,12 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   internet, so if it were compromised, nothing here would stop it from leaking those keys.
 - **Reading sends confirmations**, if the user allows those in Signal. That includes chats
   with people who are not contacts yet.
+- **Photos of contacts and groups are not encrypted by signal-cli.** It keeps them in its own
+  folder, `signal-data/avatars`, where root can see them. That can include pictures from the
+  user's address book, which this app never asks for. The app itself stores no photos. It seals
+  each one for the user when the browser asks for it.
+- **All users share that folder**, so the app gives a photo only if the user's own account knows
+  that the person has one, or has the group. Photos stay in the folder after unlinking.
 - **Receipts arrive readable.** Who received or read a message of the user, and when, is sealed for
   the user before it is stored. Only the numbers stay readable, because the page needs them for
   every message. signal-cli does not say whether the user allows read receipts in Signal, so the

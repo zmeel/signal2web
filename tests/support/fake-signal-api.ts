@@ -22,6 +22,8 @@ export class FakeSignalApi {
   accounts: Account[] = [];
   contacts: Record<string, unknown>[] = [];
   groups: Record<string, unknown>[] = [];
+  /** By the address of a person or group. */
+  readonly photos = new Map<string, Uint8Array>();
   readonly files = new Map<string, Uint8Array>();
   readonly requests: RecordedRequest[] = [];
   /** Lets a test replace the answer to requests whose path starts with the key. */
@@ -83,12 +85,20 @@ export class FakeSignalApi {
     const [, , resource, id = ''] = path.split('/');
     if (path === '/v2/send') return [201, [{ timestamp: String(++this.#lastSentAt) }]];
     if (resource === 'accounts') return [200, this.accounts];
+    if (path.endsWith('/avatar')) return this.#answerPhoto(path);
     if (resource === 'contacts') return [200, this.contacts];
     if (resource === 'groups') return [200, this.groups];
     if (resource === 'attachments') return this.#answerFile(method, id);
     if (resource === 'devices') return this.#removeAccount(id);
     if (resource === 'qrcodelink') return [200, { device_link_uri: linkUri }];
     return [204];
+  }
+
+  /** With a different status for people than for groups, like the real service. */
+  #answerPhoto(path: string): Answer {
+    const photo = this.photos.get(path.split('/')[4] ?? '');
+    if (photo) return [200, photo];
+    return [path.startsWith('/v1/groups') ? 404 : 400, { error: 'No avatar found.' }];
   }
 
   #answerFile(method: string, id: string): Answer {
