@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { groupFiles, longText, makeExport } from '../support/whatsapp-export.ts';
 import { expectAccessible } from './support/accessible.ts';
 import { enrol } from './support/accounts.ts';
-import { message, unlockAgain } from './support/chats.ts';
+import { mediaTiles, message, openShared, unlockAgain } from './support/chats.ts';
 import { createInviteOnServer } from './support/server.ts';
 import { expect, test } from './support/test.ts';
 
@@ -96,6 +96,43 @@ test('scrolls back through a long chat', async ({ page }) => {
     await expect(message(page, `nummer ${number}`)).toBeInViewport();
     await expect(message(page, `nummer ${number - 1}`)).toBeVisible();
   }
+});
+
+test('shows the pictures, files and links of a chat', async ({ page }) => {
+  await openWhatsApp(page);
+  await addGroup(page);
+  await openStored(page, 'Roeiclub');
+  await openShared(page);
+  await expect(mediaTiles(page)).toHaveCount(1);
+  await expect(mediaTiles(page).locator('img')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: /^Files/ }).click();
+  await expect(page.getByRole('button', { name: 'Save 00000008-Rooster.pdf' })).toBeVisible();
+  await page.getByRole('button', { name: /^Links/ }).click();
+  await expect(page.getByRole('link', { name: 'https://example.com/rooster' })).toBeVisible();
+  await page.getByRole('button', { name: /^Media/ }).click();
+  await mediaTiles(page).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Show in chat' }).click();
+  await expect(message(page, 'Wat een uitzicht')).toBeFocused();
+  // One step back leads to the list, and not to the pictures.
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'WhatsApp chats' })).toBeVisible();
+});
+
+test('a chat keeps its place while its pictures are on the screen', async ({ page }) => {
+  await openWhatsApp(page);
+  await addLongChat(page);
+  await openStored(page, 'Nora Quill');
+  await message(page, 'nummer 1451').scrollIntoViewIfNeeded();
+  await expect(message(page, 'nummer 1450')).toBeVisible();
+  const place = () => message(page, 'nummer 1451').boundingBox();
+  const before = await place();
+  await openShared(page);
+  await expect(page.getByText('There are no pictures or videos in this chat.')).toBeVisible();
+  await expect(page.getByRole('feed')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the chat' }).click();
+  await expect(page.getByRole('button', { name: 'Media, files and links' })).toBeFocused();
+  expect(await place()).toEqual(before);
 });
 
 test('the chats are there again after unlocking, and can be deleted', async ({ page }) => {

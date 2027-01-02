@@ -15,7 +15,13 @@ import {
 } from '../../src/lib/client/whatsapp/stored-conversation.svelte.ts';
 import type { AppContext } from '../../src/lib/server/app-context.ts';
 import { queryAll } from '../../src/lib/server/storage/database.ts';
-import { groupFiles, longText, makeExport, picture } from '../support/whatsapp-export.ts';
+import {
+  groupFiles,
+  longText,
+  makeExport,
+  picture,
+  pictureName
+} from '../support/whatsapp-export.ts';
 import { addLinkedUser, createTestApp, type LinkedUser } from './support/app.ts';
 import { first } from './support/first.ts';
 import { addChat, openExport, prepareImport, readChats } from './support/whatsapp.ts';
@@ -144,4 +150,16 @@ test('shows a long chat in parts, and searches all of it', async () => {
   (await conversation.loadNewer())();
   expect(conversation.messages.length).toBeGreaterThan(150);
   expect(found.author).toBeUndefined();
+});
+
+test('collects the pictures, files and links of a chat', async () => {
+  const { context, alice } = await setUp();
+  await addChat(context, alice);
+  const { chat, messages } = await openFirst(context, alice);
+  const { shared } = new StoredConversation(chat, messages);
+  // Without the picture that WhatsApp left out of the export.
+  expect(shared.media.map(({ attachment }) => attachment.name)).toEqual([pictureName]);
+  expect(shared.files.map(({ attachment }) => attachment.name)).toEqual(['00000008-Rooster.pdf']);
+  expect(shared.links.map(({ address }) => address)).toEqual(['https://example.com/rooster']);
+  expect(shared.isComplete).toBe(true);
 });

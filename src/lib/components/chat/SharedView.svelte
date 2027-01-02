@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { formatDate, formatMonth } from '#lib/client/dates.ts';
-  import type { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
-  import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
+  import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { Previews } from '#lib/client/messages/previews.ts';
-  import { SharedItems } from '#lib/client/messages/shared-items.svelte.ts';
+  import type { SharedList } from '#lib/client/messages/shared-index.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
   import Attachment from './Attachment.svelte';
@@ -13,17 +12,17 @@
   import Pane from './Pane.svelte';
 
   interface Props {
-    mailbox: Mailbox;
-    chat: Chat;
+    shared: SharedList;
+    /** Absent when everything is there from the start. */
+    load?: () => Promise<void>;
+    chatTitle: string;
     onback: () => void;
     /** Opens the chat at the place of a message. */
     onopen: (message: Message) => void;
   }
 
-  let { mailbox, chat, onback, onopen }: Props = $props();
+  let { shared, load, chatTitle, onback, onopen }: Props = $props();
 
-  // Another chat gets a new component, so this never has to change.
-  const shared = (() => new SharedItems(mailbox, chat.chatId))();
   const previews = new Previews();
   const task = new Task();
   const kinds = [
@@ -37,8 +36,7 @@
 
   onMount(() => {
     choice.querySelector('button')?.focus();
-    void task.run(() => shared.load());
-    return mailbox.addListener(shared);
+    if (load) void task.run(load);
   });
 
   function byMonth<Item extends { message: Message }>(items: readonly Item[]): [string, Item[]][] {
@@ -53,7 +51,7 @@
   </p>
 {/snippet}
 
-<Pane title="Media, files and links" subtitle={chat.title} {onback} backLabel="Back to the chat">
+<Pane title="Media, files and links" subtitle={chatTitle} {onback} backLabel="Back to the chat">
   <FailureMessage message={task.failure} />
   <div class="scroller">
     <div class="content">

@@ -307,6 +307,9 @@ Your browser reads the ZIP file and encrypts everything with your key. The serve
 and other users cannot see it. When you open a chat, your browser fetches its text and searches
 in that. Photos and files come only when they are on the screen.
 
+The button **Media, files and links** in an open chat shows everything that was shared in it, by month.
+Voice messages are with the files. What WhatsApp left out of the export is not there.
+
 - **A newer export** of the same chat can replace the old one. WhatsApp leaves out the oldest
   messages of a long chat, so the page warns you if replacing would cost you messages or photos.
 - **One chat at a time** is all that WhatsApp exports. It refuses for chats in which somebody

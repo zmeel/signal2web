@@ -64,7 +64,7 @@
 }
 
 /* The name of a chat stays as its owner wrote it. */
-:root:is([data-theme='field-guide'], [data-theme='field-glass']) #pane-title {
+:root:is([data-theme='field-guide'], [data-theme='field-glass']) .titles > h1 {
   font-size: 1.35rem;
   letter-spacing: 0;
   text-transform: none;

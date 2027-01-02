@@ -3,15 +3,16 @@
   import { goto, pushState, replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { goBack } from '#lib/client/go-back.ts';
   import type { KeyPair } from '#lib/client/keys/key-pair.ts';
   import { Mailbox } from '#lib/client/messages/mailbox.svelte.ts';
   import { MessageSearch } from '#lib/client/messages/message-search.svelte.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { unlockedKey } from '#lib/client/unlocked-key.svelte.ts';
   import ArchiveView from './ArchiveView.svelte';
+  import ChatShared from './ChatShared.svelte';
   import ConversationView from './ConversationView.svelte';
   import NewChatDialog from './NewChatDialog.svelte';
-  import SharedView from './SharedView.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import Sidebar from './Sidebar.svelte';
 
@@ -57,17 +58,9 @@
     pushState('', { ...page.state, showsShared: true });
   }
 
-  /** Goes one step back in the history, which the browser does only a moment later. */
-  async function closeShared() {
-    const isDone = new Promise((done) => addEventListener('popstate', done, { once: true }));
-    history.back();
-    await isDone;
-    await tick();
-  }
-
   async function open(state: App.PageState, message?: Message) {
     isMoving = page.state.showsShared === true;
-    if (isMoving) await closeShared();
+    if (isMoving) await goBack();
     startFrom = message;
     // One step back always leads to the list, however many chats were opened.
     if (page.state.chatId || page.state.showsArchivedMessages) replaceState('', state);
@@ -127,10 +120,10 @@
     {/key}
   {:else if selected && showsShared}
     {#key selected.chatId}
-      <SharedView
+      <ChatShared
         {mailbox}
         chat={selected}
-        onback={closeShared}
+        onback={goBack}
         onopen={(message) => select(message.chatId, message)}
       />
     {/key}
