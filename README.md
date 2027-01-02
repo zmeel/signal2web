@@ -8,10 +8,10 @@ their own Signal account.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/liquid-glass-dark.webp">
-  <img src="docs/images/liquid-glass-light.webp" alt="Signal2Web on a computer: the list of chats on the left, and an open group chat with replies and reactions on the right">
+  <img src="docs/images/liquid-glass-light.webp" alt="Signal2Web on a computer: the list of chats with photos on the left, and an open group chat with a photo, replies and reactions on the right">
 </picture>
 
-_The style "Liquid Glass", one of the styles to choose from. All people and messages are invented._
+_The style "Liquid Glass", one of the styles to choose from. All people and messages are invented. See [more pictures](#a-look-around) of everything it can do._
 
 ## Status
 
@@ -64,6 +64,7 @@ can [import older messages](#importing-older-messages) yourself.
 
 ## Contents
 
+- [A look around](#a-look-around)
 - [Check your machine](#check-your-machine)
 - [Setup](#setup)
 - [HTTPS and your proxy](#https-and-your-proxy)
@@ -79,6 +80,90 @@ can [import older messages](#importing-older-messages) yourself.
 - [Backup and restore](#backup-and-restore)
 - [Losing access](#losing-access)
 - [Development](#development)
+
+## A look around
+
+All people, messages and photos in these pictures are invented. Choose a picture to see it larger.
+
+### Reading and writing
+
+| Delivered and read                                                                                        | Replies and reactions                                                                                            |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| ![A window that lists who read a message in a group, and who only received it](docs/images/receipts.webp) | ![A reply being written to a message in a group, with a row of emoji below that message](docs/images/react.webp) |
+| A mark shows how far your message got. Choose it to see who read it, and when.                            | Reply to one message, or react with an emoji.                                                                    |
+
+| Search                                                                                                                       | New chat                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| ![Search results for the word “train” on the left, and the chosen message in its chat on the right](docs/images/search.webp) | ![A list of contacts and groups to start a chat with, some with a photo and others with initials](docs/images/new-chat.webp) |
+| Looks through all messages, in your browser. Choose one to see it in its chat.                                               | Start a chat with any of your Signal contacts and groups.                                                                    |
+
+| Media, files and links                                                                                    | Photos                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ![The photos of a group, in small tiles below the months in which they were sent](docs/images/media.webp) | ![A large photo of a lake, with buttons to go to the previous and next one](docs/images/viewer.webp) |
+| Everything that was shared in a chat, by month.                                                           | Look through the photos with the arrow keys, or by swiping.                                          |
+
+### Keeping order
+
+| Many at once                                                                                 | Archive                                                                       |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Two selected chats, with buttons to pin, archive and delete them](docs/images/select.webp) | ![The archive, with two chats of which one is open](docs/images/archive.webp) |
+| Pin, archive or delete several chats or messages together.                                   | Put away chats and single messages, and restore them later.                   |
+
+| Delete here, or for everyone                                                                                  | Disappearing messages                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| ![A question with two separate choices: delete a message only here, or for everyone](docs/images/delete.webp) | ![A chat in which messages disappear after one hour, with a small clock at each message](docs/images/disappearing.webp) |
+| You always choose which of the two, and confirm it.                                                           | They disappear here too, also from the archive.                                                                         |
+
+### Older chats
+
+| Import from Signal                                                                       | Chats from WhatsApp                                                                                         |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ![A list of chats in an export, to choose which ones to import](docs/images/import.webp) | ![An exported group chat from WhatsApp, with a photo, a file and a search field](docs/images/whatsapp.webp) |
+| Bring in older messages from an export that you make in Signal.                          | Keep exported chats here, encrypted and apart from Signal, and search in them.                              |
+
+### Safety and settings
+
+| Link your account                                                                        | Safety numbers                                                                                                |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| ![A window with a QR code and the steps to link a Signal account](docs/images/link.webp) | ![A warning above a chat that the safety number changed, with a button to accept it](docs/images/safety.webp) |
+| Scan a code with Signal on your phone. This one is not real.                             | You get a warning when the safety number of a contact changes.                                                |
+
+| Locked until you unlock                                                                        | Passkeys and recovery                                                                                                      |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| ![A page that says that the messages are locked, with a field for a PIN](docs/images/pin.webp) | ![Settings to add and remove passkeys, and to change the passphrase and recovery code](docs/images/settings-passkeys.webp) |
+| With a passkey or passphrase, or a PIN on your own device.                                     | Manage your passkeys, passphrase and recovery code.                                                                        |
+
+| Notifications and sessions                                                                                            | Users                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| ![Settings for notifications, the style, and the devices that are signed in](docs/images/settings-notifications.webp) | ![A list of four users, with buttons to disable, reset and delete them](docs/images/users.webp) |
+| Notifications never say who wrote or what. Choose a style, and see where you are signed in.                           | Administrators invite and manage users, but cannot read their messages.                         |
+
+### On a phone, and by keyboard
+
+| Chats                                                        | A chat                                                  | Media                                                            | In the dark                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![The list of chats on a phone](docs/images/phone-list.webp) | ![A group chat on a phone](docs/images/phone-chat.webp) | ![The photos of a chat on a phone](docs/images/phone-media.webp) | ![The same group chat on a phone, in dark colours](docs/images/phone-dark.webp) |
+
+Press `Ctrl+/` to see all keyboard shortcuts:
+
+![The list of keyboard shortcuts, such as Ctrl+K to search and R to reply](docs/images/shortcuts.webp)
+
+### Styles
+
+Each device can have its own style. Liquid Glass, Field glass and Field guide also have dark
+colours, and the terminal can be white too.
+
+| Light                                                                     | Dark                                                                    | Liquid Glass                                                                            |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![The same group chat in the style “Light”](docs/images/style-light.webp) | ![The same group chat in the style “Dark”](docs/images/style-dark.webp) | ![The same group chat in the style “Liquid Glass”](docs/images/style-liquid-glass.webp) |
+
+| Field glass                                                                           | Field glass, dark                                                                                | Field guide                                                                           |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| ![The same group chat in the style “Field glass”](docs/images/style-field-glass.webp) | ![The same group chat in the style “Field glass, dark”](docs/images/style-field-glass-dark.webp) | ![The same group chat in the style “Field guide”](docs/images/style-field-guide.webp) |
+
+| Terminal, green                                                                              | Terminal, amber                                                                              | Blue home computer                                                                             |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| ![The same group chat in the style “Terminal, green”](docs/images/style-terminal-green.webp) | ![The same group chat in the style “Terminal, amber”](docs/images/style-terminal-amber.webp) | ![The same group chat in the style “Blue home computer”](docs/images/style-home-computer.webp) |
 
 ## Check your machine
 
