@@ -31,14 +31,23 @@ for (const [name, colour] of [
   });
 }
 
+/** Every device has its own font, so this tries a wider one too. Runs in the page. */
+function showLinksIn({ theme, spacing }: { theme: string; spacing: string }): void {
+  document.documentElement.dataset['theme'] = theme;
+  document.documentElement.style.letterSpacing = spacing;
+}
+
 test('the links at the top fit on a small phone in every style', async ({ page }) => {
   await openDemo(page);
-  for (const theme of themes) {
-    await page.evaluate((name) => (document.documentElement.dataset['theme'] = name), theme);
+  const looks = themes.flatMap((theme) => ['0', '0.08em'].map((spacing) => ({ theme, spacing })));
+  for (const look of looks) {
+    await page.evaluate(showLinksIn, look);
     for (const width of [360, 375, 412]) {
       await page.setViewportSize({ width, height: 700 });
       const button = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
-      expect((button?.x ?? 0) + (button?.width ?? 0), theme).toBeLessThanOrEqual(width);
+      const links = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+      expect((links?.x ?? 0) + (links?.width ?? 0), look.theme).toBeLessThanOrEqual(width);
+      expect((button?.x ?? 0) + (button?.width ?? 0), look.theme).toBeLessThanOrEqual(width);
     }
   }
 });
