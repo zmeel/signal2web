@@ -81,12 +81,22 @@ const sentMessage = content.partial({ timestamp: true }).extend({
 
 const readMessage = z.object({ senderUuid: text, senderNumber: text, timestamp: time });
 
+const receiptMessage = z.object({
+  when: time,
+  isDelivery: flag,
+  isRead: flag,
+  /** For a voice message or a picture that can be seen once: it was played or opened. */
+  isViewed: flag,
+  timestamps: z.array(time)
+});
+
 const envelope = z.object({
   sourceUuid: text,
   sourceNumber: text,
   sourceName: text,
   dataMessage: content.nullish(),
   editMessage: edit.nullish(),
+  receiptMessage: receiptMessage.nullish(),
   syncMessage: z
     .object({
       sentMessage: sentMessage.nullish(),
@@ -106,5 +116,6 @@ export type Payload = z.infer<typeof payloadSchema>;
 export type Content = z.infer<typeof content>;
 export type Edit = z.infer<typeof edit>;
 export type SentMessage = z.infer<typeof sentMessage>;
+export type ReceiptMessage = z.infer<typeof receiptMessage>;
 export type Mention = z.infer<typeof mention>;
 export type SignalAttachment = z.infer<typeof attachment>;

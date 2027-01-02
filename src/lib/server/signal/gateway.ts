@@ -38,6 +38,7 @@ export type IncomingEvent =
   | { readonly type: 'deletion'; readonly deletion: IncomingDeletion }
   | { readonly type: 'timer'; readonly timer: IncomingTimer }
   | { readonly type: 'read'; readonly read: ReadElsewhere }
+  | { readonly type: 'receipt'; readonly receipt: IncomingReceipt }
   | { readonly type: 'identity'; readonly person: Person }
   /** Names that became known, or changed. */
   | { readonly type: 'names'; readonly contacts: readonly Contact[] };
@@ -93,6 +94,18 @@ export interface IncomingEdit {
 /** The user read a message on another device. */
 export interface ReadElsewhere extends ReadMessage {
   /** Signal does not tell in which chat, so these are the possible ones. */
+  readonly chatAddresses: readonly string[];
+}
+
+/** Somebody received or read messages of the user. */
+export interface IncomingReceipt {
+  readonly person: Person;
+  readonly isRead: boolean;
+  /** When that happened, in milliseconds. */
+  readonly at: number;
+  /** Signal identifies the messages by these times only. */
+  readonly sentAts: readonly number[];
+  /** Nor does it tell in which chats they are, so these are the possible ones. */
   readonly chatAddresses: readonly string[];
 }
 

@@ -16,6 +16,7 @@
   import MessageFeed from './MessageFeed.svelte';
   import NewIdentityNotice from './NewIdentityNotice.svelte';
   import Pane from './Pane.svelte';
+  import ReceiptsDialog from './ReceiptsDialog.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   interface Props {
@@ -38,6 +39,7 @@
   const selection = new Selection();
   let feed: MessageFeed;
   let composer: Composer;
+  let receipts: ReceiptsDialog;
   let messageActions = $state<MessageActions>();
   let replyTo = $state.raw<Message>();
   let visibility = $state<DocumentVisibilityState>('visible');
@@ -146,6 +148,7 @@
     isReadOnly={isFormer}
     onreply={reply}
     ondelete={askDeletion}
+    onopenreceipts={(messageId) => receipts.open(messageId)}
     onleave={() => composer.focus()}
   />
   <p class="visually-hidden" aria-live="polite">{announcement}</p>
@@ -174,6 +177,7 @@
       onleave={() => feed.focusCurrent()}
     />
   </div>
+  <ReceiptsDialog bind:this={receipts} load={(messageId) => mailbox.loadReceipts(messageId)} />
 </Pane>
 
 <style>

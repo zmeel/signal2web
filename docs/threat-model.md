@@ -92,8 +92,8 @@ Root controls the machine, so the app **cannot** fully protect against them.
   handle them, misuse the linked Signal device, or serve changed app code that
   steals a user's key at the next unlock.
 - **Always visible to root:** who has an account, timestamps, message sizes,
-  number of messages and reactions per chat, how
-  far a chat has been read, and signal-cli's contact data.
+  number of messages and reactions per chat, how many people received and read each
+  message of a user, how far a chat has been read, and signal-cli's contact data.
 
 Use an installation only if you trust the person who runs the server.
 
@@ -165,6 +165,10 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   internet, so if it were compromised, nothing here would stop it from leaking those keys.
 - **Reading sends confirmations**, if the user allows those in Signal. That includes chats
   with people who are not contacts yet.
+- **Receipts arrive readable.** Who received or read a message of the user, and when, is sealed for
+  the user before it is stored. Only the numbers stay readable, because the page needs them for
+  every message. signal-cli does not say whether the user allows read receipts in Signal, so the
+  app shows all that arrive.
 - **Timers are known from the first message on.** Signal does not tell the app the timer of
   a chat in advance, so a chat started here shows it only after a message has arrived.
 

@@ -23,6 +23,14 @@ export function messageFingerprint(
   return masterKey.fingerprint('message', userId, chatAddress, author ?? '', sentAt);
 }
 
+export function receiptFingerprint(
+  { masterKey }: AppContext,
+  messageId: string,
+  address: string
+): Uint8Array {
+  return masterKey.fingerprint('receipt', messageId, address);
+}
+
 export function reactionFingerprint(
   { masterKey }: AppContext,
   messageId: string,

@@ -249,5 +249,23 @@ export const migrations: readonly string[] = [
     FOREIGN KEY (chat_id, user_id) REFERENCES whatsapp_chats (id, user_id) ON DELETE CASCADE
   ) STRICT;
   CREATE INDEX whatsapp_files_by_chat ON whatsapp_files (user_id, chat_id);
+  `,
+  `
+  -- How many people received and read a message of the user. Empty when that is unknown: for
+  -- messages of others, and for those from before the app kept track of it.
+  ALTER TABLE messages ADD COLUMN received_by INTEGER;
+  ALTER TABLE messages ADD COLUMN read_by INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE receipts (
+    message_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    person_fingerprint BLOB NOT NULL,
+    -- Zero for somebody who received the message, and did not read it yet.
+    is_read INTEGER NOT NULL,
+    -- Who it was, and when.
+    sealed BLOB NOT NULL,
+    PRIMARY KEY (message_id, person_fingerprint),
+    FOREIGN KEY (message_id, user_id) REFERENCES messages (id, user_id) ON DELETE CASCADE
+  ) STRICT;
   `
 ];

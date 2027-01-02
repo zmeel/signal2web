@@ -39,6 +39,7 @@ function asMessage(message: WhatsAppMessage, index: number, chat: StoredChat): M
     isArchived: false,
     expiresIn: null,
     reactions: [],
+    receipts: null,
     ...remarkOf(message)
   };
 }

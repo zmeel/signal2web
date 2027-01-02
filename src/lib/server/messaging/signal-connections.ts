@@ -9,6 +9,7 @@ import { receiveReaction } from './react.ts';
 import { receiveRead } from './read.ts';
 import { receiveEdit } from './receive-edit.ts';
 import { receiveMessage } from './receive-message.ts';
+import { receiveReceipt } from './receive-receipt.ts';
 import { receiveDeletion } from './remote-deletion.ts';
 import { receiveNames } from './save-chat.ts';
 import {
@@ -38,8 +39,22 @@ async function handleEvent(context: AppContext, userId: string, event: IncomingE
       return receiveDeletion(context, userId, event.deletion);
     case 'timer':
       return receiveTimer(context, userId, event.timer);
+    default:
+      return handleNews(context, userId, event);
+  }
+}
+
+/** What is not part of a conversation itself. */
+function handleNews(
+  context: AppContext,
+  userId: string,
+  event: Extract<IncomingEvent, { type: 'read' | 'receipt' | 'identity' | 'names' }>
+) {
+  switch (event.type) {
     case 'read':
       return receiveRead(context, userId, event.read);
+    case 'receipt':
+      return receiveReceipt(context, userId, event.receipt);
     case 'identity':
       return receiveNewIdentity(context, userId, event.person);
     case 'names':

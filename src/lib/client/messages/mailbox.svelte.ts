@@ -1,8 +1,9 @@
-import type { LiveUpdate, MessagePage, SealedChat } from '#lib/shared/messages.ts';
+import type { LiveUpdate, MessagePage, ReceiptContent, SealedChat } from '#lib/shared/messages.ts';
 import { ApiError, callApi } from '../api.ts';
 import type { KeyPair } from '../keys/key-pair.ts';
 import { compareChats } from './organise.ts';
 import { openChat, openMessage, type Chat, type Message } from './open-sealed.ts';
+import { fetchReceipts } from './receipts.ts';
 
 const retryDelay = 5000;
 
@@ -67,6 +68,11 @@ export class Mailbox {
     const { messages, next } = await callApi<MessagePage>('GET', `${path}${query}`);
     const opened = await Promise.all(messages.map((one) => openMessage(one, this.#keyPair)));
     return { messages: opened, next };
+  }
+
+  /** Who received and read a message of the user. */
+  loadReceipts(messageId: string): Promise<ReceiptContent[]> {
+    return fetchReceipts(messageId, this.#keyPair);
   }
 
   find(chatId: string | undefined): Chat | undefined {

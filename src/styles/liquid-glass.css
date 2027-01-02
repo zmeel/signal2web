@@ -50,6 +50,7 @@
 :root[data-theme='liquid-glass'] .own .bubble {
   --text: #ffffff;
   --text-muted: #dfeaff;
+  --own: #0a50b4;
   --accent: #ffffff;
   --danger: #ffd9d9;
   --control-border: rgb(255 255 255 / 0.6);

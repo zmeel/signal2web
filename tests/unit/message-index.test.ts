@@ -9,6 +9,7 @@ function message(messageId: string, text: string, changes: Partial<Message> = {}
     sentAt: Number(messageId),
     attachments: [],
     reactions: [],
+    receipts: null,
     ...state
   };
   return { ...base, messageId, text, ...changes };

@@ -9,6 +9,7 @@
   import QuoteBlock from './QuoteBlock.svelte';
   import ReactionList from './ReactionList.svelte';
   import ReactionPicker from './ReactionPicker.svelte';
+  import ReceiptMark from './ReceiptMark.svelte';
 
   interface Props {
     message: Message;
@@ -29,6 +30,7 @@
     onpick: (isPicking: boolean) => void;
     onreact: (emoji: string) => void;
     onopenquote: (messageId: string) => void;
+    onopenreceipts: (() => void) | undefined;
   }
 
   let {
@@ -81,6 +83,9 @@
       <time datetime={new Date(message.sentAt).toISOString()} title={formatMoment(message.sentAt)}>
         {formatTime(message.sentAt)}
       </time>
+      {#if message.receipts && !message.isDeleted}
+        <ReceiptMark counts={message.receipts} {tabindex} onopen={on.onopenreceipts} />
+      {/if}
     </span>
   </span>
 {/snippet}
