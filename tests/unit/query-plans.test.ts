@@ -4,6 +4,7 @@ import { listChats, markRead } from '../../src/lib/server/messaging/chats.ts';
 import { deleteExpiredMessages } from '../../src/lib/server/messaging/disappearing.ts';
 import { listMessages } from '../../src/lib/server/messaging/messages.ts';
 import { receiveMessage } from '../../src/lib/server/messaging/receive-message.ts';
+import { receiveReceipt } from '../../src/lib/server/messaging/receive-receipt.ts';
 import { deleteChats, deleteMessages } from '../../src/lib/server/messaging/removal.ts';
 import { queryAll, type Database } from '../../src/lib/server/storage/database.ts';
 import { addLinkedUser, createTestApp } from './support/app.ts';
@@ -38,13 +39,18 @@ async function setUp() {
 
 /** Limited by the user alone, so it takes longer with every message in any chat. */
 const goesThroughEverything =
-  /SCAN (messages|attachments|reactions)|(messages|attachments)_by_user \(user_id=\?\)/;
+  /SCAN (messages|attachments|reactions|receipts)|(messages|attachments)_by_user \(user_id=\?\)/;
 
 test('everyday actions do not go through all messages of a user', async () => {
   const { context, userId, chatId, listPlans } = await setUp();
   const { messages } = listMessages(context.database, userId, { chatId, size: 50 });
   const ids = messages.map(({ id }) => id);
   markRead(context.database, userId, chatId, Date.now());
+  const own = incoming({ author: undefined });
+  await receiveMessage(context, userId, own);
+  const person = { address: 'mira', name: 'Mira' };
+  const receipt = { person, isRead: true, at: 1, sentAts: [own.sentAt], chatAddresses: ['mira'] };
+  receiveReceipt(context, userId, receipt);
   archiveMessages(context, userId, ids, true);
   await deleteExpiredMessages(context);
   await deleteMessages(context, userId, ids);

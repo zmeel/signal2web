@@ -37,6 +37,7 @@ new messages. Use an installation only if you trust the person who runs it.
 ## What it does
 
 - Chats and groups, with replies, reactions, links and attachments
+- Shows whether your messages were delivered and read, and in a group by whom
 - Pictures, sound and video open inside the page; other files can be saved
 - Search through all messages, on your own device
 - See all pictures, videos, files and links of a chat together, sorted by month
@@ -66,6 +67,7 @@ can [import older messages](#importing-older-messages) yourself.
 - [Setup](#setup)
 - [HTTPS and your proxy](#https-and-your-proxy)
 - [Linking Signal](#linking-signal)
+- [Delivered and read](#delivered-and-read)
 - [Importing older messages](#importing-older-messages)
 - [Chats from WhatsApp](#chats-from-whatsapp)
 - [Passkeys that unlock messages](#passkeys-that-unlock-messages)
@@ -262,6 +264,24 @@ a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the
 ```bash
 sudo docker compose logs signal
 ```
+
+## Delivered and read
+
+A mark next to the time of your own messages shows how far each one got:
+
+- **One check:** sent.
+- **Two checks:** delivered to at least one person.
+- **Two checks on a filled background:** read by at least one person. In a group, the numbers say how
+  many people read it, out of those who received it.
+
+Choose the mark to see who it was, and when.
+
+- **Read receipts are optional in Signal.** You see that somebody read your message only if they have
+  turned on **Settings > Privacy > Read receipts**. Otherwise it stays at “delivered”.
+- **Messages from before this was possible** have no mark, and neither do imported messages.
+
+The server keeps who it was and when encrypted, so only you can read it. It can see how many people
+received and read each message.
 
 ## Importing older messages
 

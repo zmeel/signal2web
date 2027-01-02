@@ -134,6 +134,11 @@ export function findDemoPartner(address: string): DemoPartner {
   return partner;
 }
 
+/** Everybody who gets a message in the given chat. */
+export function listDemoReaders({ kind, address }: Contact): Person[] {
+  return kind === 'group' ? [mira, joost, ana] : [findDemoPartner(address).author];
+}
+
 export function listDemoContacts(): Contact[] {
   return partners.map(({ chat }) => chat);
 }

@@ -11,6 +11,7 @@ import { messageFingerprint } from './fingerprints.ts';
 import { findMessageId } from './messages.ts';
 import { requireOwnChat, sendToChat } from './outgoing.ts';
 import { publish } from './publish.ts';
+import { startReceipts } from './receive-receipt.ts';
 import { storeMessage, type MessageToStore } from './store-message.ts';
 
 /** Sends a message through Signal, and then stores it like any other message. */
@@ -33,15 +34,17 @@ export async function sendMessage(
   const target = { author: undefined, sentAt };
   const fingerprint = messageFingerprint(context, userId, draft.address, target);
   const identity = { userId, chatId, publicKey, fingerprint };
-  store(context, { ...identity, sentAt, content, files, expiresIn });
+  store(context, draft, { ...identity, sentAt, content, files, expiresIn });
 }
 
-function store(context: AppContext, message: MessageToStore): void {
-  const { userId, chatId, files } = message;
+function store(context: AppContext, chat: { address: string }, message: MessageToStore): void {
+  const { userId, chatId, files, sentAt } = message;
   const { database } = context;
   const messageId = inTransaction(database, () => {
     for (const { id } of files) deleteUpload(database, userId, id);
-    return storeMessage(database, message);
+    const id = storeMessage(database, message);
+    startReceipts(context, userId, id, { chat, sentAt });
+    return id;
   });
   publish(context, userId, { chats: [chatId], messages: [messageId] });
 }

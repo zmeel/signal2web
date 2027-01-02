@@ -11,6 +11,8 @@ interface MessageRow {
   is_archived: number;
   expires_in: number | null;
   sealed_edit: Uint8Array | null;
+  received_by: number | null;
+  read_by: number;
 }
 
 export interface NewMessage {
@@ -50,7 +52,8 @@ export interface PageRequest extends MessageFilter, PageStart {
 }
 
 const selectMessages = `
-  SELECT id, chat_id, sent_at, sealed, is_archived, expires_in, sealed_edit
+  SELECT id, chat_id, sent_at, sealed, is_archived, expires_in, sealed_edit,
+         received_by, read_by
   FROM messages`;
 const start: PagePosition = { sentAt: Number.MAX_SAFE_INTEGER, id: '' };
 
@@ -69,7 +72,8 @@ function toSealedMessages(
     edit: row.sealed_edit && encodeBytes(row.sealed_edit),
     isArchived: row.is_archived === 1,
     expiresIn: row.expires_in,
-    reactions: reactions.get(row.id) ?? []
+    reactions: reactions.get(row.id) ?? [],
+    receipts: row.received_by === null ? null : { received: row.received_by, read: row.read_by }
   }));
 }
 

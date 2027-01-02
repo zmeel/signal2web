@@ -3,6 +3,7 @@ import type {
   EditContent,
   MessageContent,
   ReactionContent,
+  ReceiptCounts,
   SealedChat,
   SealedMessage
 } from '#lib/shared/messages.ts';
@@ -26,6 +27,8 @@ export interface Message extends MessageContent {
   readonly isArchived: boolean;
   readonly expiresIn: number | null;
   readonly reactions: readonly ReactionContent[];
+  /** Null when it is unknown, or not about a message of the user. */
+  readonly receipts: ReceiptCounts | null;
   /** Words of WhatsApp itself, about the chat or in place of a message. */
   readonly remark?: 'chat' | 'message';
 }
@@ -77,7 +80,7 @@ export async function openMessage(message: SealedMessage, keyPair: KeyPair): Pro
     message.reactions.map((sealed) => openSealed<ReactionContent>(sealed, keyPair))
   );
   for (const { messageId } of reactions) requireSame(message.id, messageId);
-  const { sentAt, isArchived, expiresIn } = message;
+  const { sentAt, isArchived, expiresIn, receipts } = message;
   const isEdited = edit !== undefined;
-  return { ...content, sentAt, isEdited, isArchived, expiresIn, reactions };
+  return { ...content, sentAt, isEdited, isArchived, expiresIn, reactions, receipts };
 }

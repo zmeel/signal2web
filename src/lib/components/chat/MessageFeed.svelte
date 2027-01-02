@@ -24,6 +24,8 @@
     task: Task;
     onreply?: (message: Message) => void;
     ondelete?: (message: Message) => void;
+    /** Shows who received and read a message. Absent where that is not possible. */
+    onopenreceipts?: (messageId: string) => void;
     /** Called when the keyboard user moves past the last message. */
     onleave?: () => void;
   }
@@ -37,6 +39,7 @@
     task,
     onreply,
     ondelete,
+    onopenreceipts,
     onleave
   }: Props = $props();
 
@@ -265,6 +268,7 @@
               onpick={(isPicking) => closePicker(message, isPicking)}
               onreact={(emoji) => react(message, emoji)}
               onopenquote={(id) => task.run(() => openQuoted(id))}
+              onopenreceipts={onopenreceipts && (() => onopenreceipts(message.messageId))}
             />
           {/if}
           {#if selection?.isActive}

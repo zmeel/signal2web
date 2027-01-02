@@ -54,6 +54,20 @@ export interface ReactionContent {
   readonly emoji: string;
 }
 
+/** Somebody received or read a message of the user. */
+export interface ReceiptContent {
+  readonly messageId: string;
+  readonly person: Person;
+  readonly isRead: boolean;
+  readonly at: number;
+}
+
+/** Numbers of people. Whoever read a message also received it. */
+export interface ReceiptCounts {
+  readonly received: number;
+  readonly read: number;
+}
+
 export interface AttachmentContent {
   readonly name: string;
   /** Claimed by the sender, so never trusted for deciding how to display the file. */
@@ -97,6 +111,8 @@ export interface SealedMessage {
   readonly expiresIn: number | null;
   /** Each one is a sealed ReactionContent. */
   readonly reactions: readonly string[];
+  /** Null for messages of others, and when it is unknown. */
+  readonly receipts: ReceiptCounts | null;
 }
 
 export interface MessagePage {

@@ -12,6 +12,7 @@ import { setTimer } from './chats.ts';
 import { messageFingerprint } from './fingerprints.ts';
 import { findMessageId } from './messages.ts';
 import { publish } from './publish.ts';
+import { startReceipts } from './receive-receipt.ts';
 import { saveChatWith, type Recipient } from './save-chat.ts';
 import { storeMessage } from './store-message.ts';
 
@@ -47,9 +48,11 @@ async function storeIncoming(
   const { userId } = recipient;
   const attachments = await receiveAttachments(context, userId, incoming.attachments);
   try {
-    const { chatId, messageId } = inTransaction(context.database, () =>
-      saveChatAndMessage(context, recipient, incoming, attachments)
-    );
+    const { chatId, messageId } = inTransaction(context.database, () => {
+      const saved = saveChatAndMessage(context, recipient, incoming, attachments);
+      if (!incoming.author) startReceipts(context, userId, saved.messageId, incoming);
+      return saved;
+    });
     publish(context, userId, { chats: [chatId], messages: [messageId] });
     // Without an author, it is the user's own message from another device.
     if (incoming.author) context.notifications.announce(userId, messageId);

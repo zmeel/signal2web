@@ -69,10 +69,11 @@ function replaceContent(
   messageId: string,
   sealed: Uint8Array
 ): void {
-  for (const table of ['attachments', 'reactions']) {
+  for (const table of ['attachments', 'reactions', 'receipts']) {
     const sql = `DELETE FROM ${table} WHERE message_id = ? AND user_id = ?`;
     execute(database, sql, messageId, userId);
   }
-  const sql = 'UPDATE messages SET sealed = ?, sealed_edit = NULL WHERE id = ? AND user_id = ?';
+  const sql = `UPDATE messages SET sealed = ?, sealed_edit = NULL, received_by = NULL, read_by = 0
+               WHERE id = ? AND user_id = ?`;
   execute(database, sql, sealed, messageId, userId);
 }

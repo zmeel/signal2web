@@ -8,6 +8,7 @@ import type {
   Edit,
   Mention,
   Payload,
+  ReceiptMessage,
   SentMessage,
   SignalAttachment
 } from './payload-schema.ts';
@@ -22,6 +23,9 @@ interface Origin {
 const mentionMark = '\uFFFC';
 /** Long messages arrive as a file too, but the service has already put them together. */
 const longTextType = 'text/x-signal-plain';
+
+/** More than Signal itself puts together. A limit, because each one takes a search. */
+const maximumReceipts = 1000;
 
 /** Turns what signal-cli reports into the events that the rest of the app understands. */
 export class Translator {
@@ -43,7 +47,8 @@ export class Translator {
     if (!toAddress(address)) return [];
     const person = await this.#directory.person(this.#accountId, address, sourceName);
     if (exception) return newIdentity(person, exception.type);
-    const { dataMessage, editMessage } = envelope;
+    const { dataMessage, editMessage, receiptMessage } = envelope;
+    if (receiptMessage) return this.#toReceipt(receiptMessage, person);
     const content = dataMessage ?? editMessage?.dataMessage;
     if (!content) return [];
     const chat = await this.#findChat(content, person);
@@ -66,6 +71,20 @@ export class Translator {
       if (!author) return [];
       return { type: 'read', read: { author, sentAt, chatAddresses: [author, ...groups] } };
     });
+  }
+
+  async #toReceipt(
+    { isDelivery, isRead, isViewed, when: at, timestamps }: ReceiptMessage,
+    person: Person
+  ): Promise<IncomingEvent[]> {
+    const isReadNow = Boolean(isRead || isViewed);
+    if (this.#isUser({ uuid: person.address }) || !(isDelivery || isReadNow)) return [];
+    const groups = await this.#directory.groupAddresses(this.#accountId);
+    const chatAddresses = [person.address, ...groups];
+    const sentAts = timestamps.slice(0, maximumReceipts);
+    return [
+      { type: 'receipt', receipt: { person, isRead: isReadNow, at, sentAts, chatAddresses } }
+    ];
   }
 
   async #fromSentMessage(sent: SentMessage): Promise<IncomingEvent[]> {

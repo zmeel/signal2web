@@ -10,6 +10,7 @@
   import MessageActions from './MessageActions.svelte';
   import MessageFeed from './MessageFeed.svelte';
   import Pane from './Pane.svelte';
+  import ReceiptsDialog from './ReceiptsDialog.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   interface Props {
@@ -29,6 +30,7 @@
   const selection = new Selection();
   const task = new Task();
   let feed: MessageFeed;
+  let receipts: ReceiptsDialog;
   let messageActions = $state<MessageActions>();
 
   onMount(() => {
@@ -76,6 +78,7 @@
     {selection}
     {task}
     ondelete={askDeletion}
+    onopenreceipts={(messageId) => receipts.open(messageId)}
   />
   {#if selection.isActive}
     <SelectionBar label="Selected messages" {selection} allIds={conversation.ids}>
@@ -88,6 +91,7 @@
       />
     </SelectionBar>
   {/if}
+  <ReceiptsDialog bind:this={receipts} load={(messageId) => mailbox.loadReceipts(messageId)} />
 </Pane>
 
 <style>

@@ -9,6 +9,7 @@ function message(changes: Partial<Message> = {}): Message {
     chatId: 'chat',
     messageId: 'id',
     isEdited: false,
+    receipts: null,
     isArchived: false,
     expiresIn: null
   };

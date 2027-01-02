@@ -10,7 +10,13 @@ import { SharedItems } from '../../src/lib/client/messages/shared-items.svelte.t
 import type { AttachmentContent } from '../../src/lib/shared/messages.ts';
 
 function message(number: number, changes: Partial<Message> = {}): Message {
-  const state = { isEdited: false, isArchived: false, expiresIn: null, reactions: [] };
+  const state = {
+    isEdited: false,
+    isArchived: false,
+    expiresIn: null,
+    reactions: [],
+    receipts: null
+  };
   const content = { chatId: 'chat', messageId: `id-${number}`, text: '', attachments: [] };
   return { ...content, ...state, sentAt: number, ...changes };
 }

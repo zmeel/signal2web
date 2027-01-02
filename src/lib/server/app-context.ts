@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { WebAuthn } from './accounts/webauthn.ts';
 import { loadConfig, type Config } from './config.ts';
+import { EarlyReceipts } from './messaging/early-receipts.ts';
 import { LiveUpdates } from './messaging/live-updates.ts';
 import { Notifications } from './notifications/notifications.ts';
 import { loadPushKey } from './notifications/push-key.ts';
@@ -25,6 +26,7 @@ export interface AppContext {
   readonly webAuthn: WebAuthn;
   readonly rateLimits: RateLimits;
   readonly liveUpdates: LiveUpdates;
+  readonly earlyReceipts: EarlyReceipts;
   readonly notifications: Notifications;
   /** What browsers need for a subscription. */
   readonly pushPublicKey: string;
@@ -69,6 +71,7 @@ export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
     webAuthn: new WebAuthn(config.origin, new Challenges()),
     rateLimits: new RateLimits(),
     liveUpdates: new LiveUpdates(),
+    earlyReceipts: new EarlyReceipts(),
     ...createNotifications(config.origin, database, masterKey),
     ...createSignalServices(config.signalApiUrl)
   };

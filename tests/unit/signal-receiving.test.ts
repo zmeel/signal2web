@@ -157,3 +157,20 @@ test('gives everything that arrived before it stops', async () => {
   const texts = events.map((event) => event.type === 'message' && event.message.text);
   expect(texts).toEqual(Array.from({ length: 50 }, (_, index) => `Message ${index + 1}`));
 });
+
+test('translates receipts, which can be about any chat', async () => {
+  const { receive } = await startReceiving();
+  const none = { isDelivery: false, isRead: false, isViewed: false };
+  const about = { person: miraPerson, at: 2000, sentAts: [900, 950] };
+  const chatAddresses = [mira.aci, hikers];
+  for (const [kind, isRead] of [
+    ['isDelivery', false],
+    ['isRead', true],
+    ['isViewed', true]
+  ] as const) {
+    const receiptMessage = { ...none, [kind]: true, when: 2000, timestamps: [900, 950] };
+    expect(await receive(from(mira, 'Mira', { receiptMessage }))).toEqual([
+      { type: 'receipt', receipt: { ...about, isRead, chatAddresses } }
+    ]);
+  }
+});
