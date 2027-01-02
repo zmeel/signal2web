@@ -253,6 +253,7 @@ Whoever starts five times without finishing has to wait for up to an hour.
 - **No new messages?** If the device is gone from your phone's list, choose **Link again**
   in the settings. Your stored messages stay. Signal removes linked devices that have
   not been used for about a month, for example because the server was off.
+- **“Signal cannot be reached” all the time?** See [below](#when-signal-cannot-be-reached).
 - **Unlinking** in the settings deletes everything stored here. Then remove the device on
   your phone too.
 - **Read confirmations** follow the setting in Signal on your phone.
@@ -265,6 +266,40 @@ a problem, set `SIGNAL_LOG_DRIVER=json-file` in `.env` for a while and start the
 
 ```bash
 sudo docker compose logs signal
+```
+
+### When Signal cannot be reached
+
+Check whether the app can reach the `signal` service. This should answer `204`:
+
+```bash
+sudo docker compose exec -T app node -e "fetch('http://signal:8080/v1/health').then((r) => console.log(r.status), (e) => console.log(e.cause?.code))"
+```
+
+`UND_ERR_CONNECT_TIMEOUT` can mean that a firewall on the server blocks the network between them.
+Docker chooses addresses when it creates a network, and with many networks it can move from
+`172.16.0.0/12` to `192.168.0.0/16`. Prevent that with fixed addresses, in a range that your
+firewall allows and that nothing else uses. Put this in `compose.override.yaml`, which updates
+leave alone:
+
+```yaml
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.16.240.0/24 }] }
+  signal-api:
+    ipam: { config: [{ subnet: 172.16.241.0/24 }] }
+  signal-internet:
+    ipam: { config: [{ subnet: 172.16.242.0/24 }] }
+```
+
+Then create the networks again. Your messages and the link with Signal stay:
+
+```bash
+sudo docker compose down
+```
+
+```bash
+sudo docker compose up -d --wait
 ```
 
 ## Photos of contacts and groups
