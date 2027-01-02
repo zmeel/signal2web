@@ -22,13 +22,22 @@ export function receiveUpload<Answer>(
     const { context } = event.locals;
     const { database, masterKey } = context;
     if (!findSignalAccount(database, masterKey, user.id)) throw new RequestError('not_found');
-    const body = event.request.body ?? new Blob([]).stream();
-    try {
+    return storeBody(event.request, async (body) => {
       const { record, answer } = await store(context, user.id, body);
       insertUpload(database, record);
       return answer;
-    } catch (error) {
-      throw error instanceof LimitError ? new RequestError(error.reason) : error;
-    }
+    });
   });
+}
+
+/** Passes the raw body on, and explains to the browser when it does not fit. */
+export async function storeBody<Answer>(
+  { body }: Request,
+  store: (source: AsyncIterable<Uint8Array>) => Promise<Answer>
+): Promise<Answer> {
+  try {
+    return await store(body ?? new Blob([]).stream());
+  } catch (error) {
+    throw error instanceof LimitError ? new RequestError(error.reason) : error;
+  }
 }

@@ -228,5 +228,26 @@ export const migrations: readonly string[] = [
     last_used_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, id)
   ) STRICT;
+  `,
+  `
+  -- Exported chats from WhatsApp, separate from everything that belongs to Signal. Without
+  -- sealed details, the browser is still adding the chat.
+  CREATE TABLE whatsapp_chats (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    sealed BLOB,
+    touched_at INTEGER NOT NULL,
+    UNIQUE (id, user_id)
+  ) STRICT;
+  CREATE INDEX whatsapp_chats_by_user ON whatsapp_chats (user_id);
+
+  CREATE TABLE whatsapp_files (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    FOREIGN KEY (chat_id, user_id) REFERENCES whatsapp_chats (id, user_id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX whatsapp_files_by_chat ON whatsapp_files (user_id, chat_id);
   `
 ];

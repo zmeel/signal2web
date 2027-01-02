@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { themes } from '../../src/lib/shared/theme.ts';
 import { expectAccessible } from './support/accessible.ts';
 import { message, openChat, openDemo, send } from './support/chats.ts';
 import { expectReadable } from './support/readable.ts';
@@ -29,6 +30,18 @@ for (const [name, colour] of [
     await expect(page.locator('body')).toHaveCSS('color', colour);
   });
 }
+
+test('the links at the top fit on a small phone in every style', async ({ page }) => {
+  await openDemo(page);
+  for (const theme of themes) {
+    await page.evaluate((name) => (document.documentElement.dataset['theme'] = name), theme);
+    for (const width of [360, 375, 412]) {
+      await page.setViewportSize({ width, height: 700 });
+      const button = await page.getByRole('button', { name: 'Sign out' }).boundingBox();
+      expect((button?.x ?? 0) + (button?.width ?? 0), theme).toBeLessThanOrEqual(width);
+    }
+  }
+});
 
 test('the fonts of the style "Field guide" are allowed and load', async ({ page }) => {
   await openDemo(page);

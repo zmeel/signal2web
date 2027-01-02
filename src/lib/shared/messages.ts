@@ -61,7 +61,7 @@ export interface AttachmentContent {
   readonly size: number;
   /** Absent when the file was not stored. */
   readonly stored?: StoredFile;
-  readonly missing?: 'too_large' | 'storage_full' | 'unavailable' | 'not_exported';
+  readonly missing?: 'too_large' | 'storage_full' | 'unavailable' | 'not_exported' | 'damaged';
 }
 
 export interface StoredFile {

@@ -16,7 +16,7 @@
     isQuoteDeleted: boolean;
     /** Whether it can be replied to. */
     canAnswer: boolean;
-    isSelecting: boolean;
+    canSelect: boolean;
     showsAuthor: boolean;
     /** The one message that the Tab key stops at. */
     isCurrent: boolean;
@@ -36,7 +36,7 @@
     chatTitle,
     isQuoteDeleted,
     canAnswer,
-    isSelecting,
+    canSelect,
     showsAuthor,
     isCurrent,
     isOpen,
@@ -52,9 +52,12 @@
 
   const note = $derived.by(() => {
     if (message.isDeleted) return 'Message deleted';
+    if (message.remark) return message.text;
     if (!message.notice) return '';
     return `${noticeNames[message.notice]} · open Signal on your phone to see it`;
   });
+
+  const text = $derived(message.remark ? '' : message.text);
 
   const timerText = $derived(
     `Disappears ${formatDuration(message.expiresIn ?? 0)} after ${message.author ? 'reading' : 'sending'}`
@@ -97,16 +100,16 @@
     {#if note}
       <p class="note">
         {note}
-        {#if !message.text}{@render facts()}{/if}
+        {#if !text}{@render facts()}{/if}
       </p>
     {/if}
-    {#if message.text}
-      <MessageText text={message.text}>{@render facts()}</MessageText>
+    {#if text}
+      <MessageText {text}>{@render facts()}</MessageText>
     {:else if !note}
       {@render facts()}
     {/if}
   </div>
-  {#if !isSelecting}
+  {#if canSelect}
     <div class={{ actions: true, visible: isPicking, open: isOpen }}>
       {#if canAnswer}
         <IconButton icon="reply" label="Reply" {tabindex} onclick={on.onreply} />

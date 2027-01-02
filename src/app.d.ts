@@ -20,6 +20,8 @@ declare global {
       showsArchivedMessages?: boolean;
       /** The media, files and links of the opened chat, one step after the chat itself. */
       showsShared?: boolean;
+      /** The opened chat from WhatsApp, which is on a page of its own. */
+      whatsAppChatId?: string;
     }
 
     interface Error {

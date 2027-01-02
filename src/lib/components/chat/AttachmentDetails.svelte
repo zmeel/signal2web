@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { saveAttachment } from '#lib/client/messages/attachments.ts';
+  import { formatSize } from '#lib/client/count.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
   import type { AttachmentContent } from '#lib/shared/messages.ts';
@@ -14,12 +15,6 @@
   let { attachment, children }: Props = $props();
 
   const task = new Task();
-
-  function formatSize(size: number): string {
-    const megabytes = size / 1024 / 1024;
-    if (megabytes >= 0.95) return `${megabytes.toFixed(1)} MB`;
-    return `${Math.max(1, Math.round(size / 1024))} kB`;
-  }
 </script>
 
 <div class="row">

@@ -5,15 +5,16 @@ import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 import { headerSize } from '../../shared/attachment-format.ts';
+import { hour } from '../security/durations.ts';
 
 const safeId = /^[\w-]{22}$/;
 
-/** Keeps encrypted attachments on disk, in one folder per user. */
+/** Keeps encrypted files on disk, in one folder per user. */
 export class AttachmentFiles {
   readonly #root: string;
 
-  constructor(dataDirectory: string) {
-    this.#root = join(dataDirectory, 'attachments');
+  constructor(dataDirectory: string, folder: 'attachments' | 'whatsapp') {
+    this.#root = join(dataDirectory, folder);
   }
 
   async write(userId: string, id: string, content: AsyncIterable<Uint8Array>): Promise<void> {
@@ -46,6 +47,17 @@ export class AttachmentFiles {
 
   async deleteAll(userId: string): Promise<void> {
     await rm(this.#path(userId), { recursive: true, force: true });
+  }
+
+  /**
+   * Removes files without a record. They can remain if the app stops halfway through
+   * storing or deleting. Recent files are skipped, because their record may be coming.
+   */
+  async deleteUnknown(isKnown: (userId: string, id: string) => boolean): Promise<void> {
+    for (const { userId, id, createdAt } of await this.list()) {
+      const isRecent = createdAt > Date.now() - hour;
+      if (!isRecent && !isKnown(userId, id)) await this.delete(userId, id);
+    }
   }
 
   async list(): Promise<{ userId: string; id: string; createdAt: number }[]> {

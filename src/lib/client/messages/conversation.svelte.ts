@@ -27,12 +27,27 @@ export const archivedMessages: MessageSource = {
   includes: ({ isArchived }) => isArchived
 };
 
+/** Part of a chat, which grows while somebody reads. */
+export interface MessageList {
+  /** Oldest first. */
+  readonly messages: readonly Message[];
+  /** Where the messages before these ones start. Null when there are none. */
+  readonly older: string | null;
+  /** The same for the messages after them. */
+  readonly newer: string | null;
+  loadOlder(): Promise<void>;
+  /** Returns a function that shows them, so that the page can keep its place at that moment. */
+  loadNewer(): Promise<() => void>;
+  find(messageId: string): Message | undefined;
+  /** Loads older messages until the given one is there. Returns whether it was found. */
+  reach(messageId: string): Promise<boolean>;
+}
+
 /** The messages of an opened chat or of the archive, oldest first. */
-export class Conversation implements MailboxListener {
+export class Conversation implements MailboxListener, MessageList {
   messages = $state.raw<readonly Message[]>([]);
-  /** Where the messages before the ones on the screen start. Null when there are none. */
   older = $state<string | null>(null);
-  /** The same for the messages after them, which only happens when starting further back. */
+  /** Only when starting further back. */
   newer = $state<string | null>(null);
   isLoaded = $state(false);
 
@@ -68,7 +83,6 @@ export class Conversation implements MailboxListener {
     this.older = next;
   }
 
-  /** Returns a function that shows them, so that the page can keep its place at that moment. */
   async loadNewer(): Promise<() => void> {
     if (!this.newer) return () => undefined;
     this.#arrived = [];
@@ -96,7 +110,6 @@ export class Conversation implements MailboxListener {
     return this.messages.find((message) => message.messageId === messageId);
   }
 
-  /** Loads older messages until the given one is there. Returns whether it was found. */
   async reach(messageId: string): Promise<boolean> {
     for (let page = 0; page < maximumLookback; page += 1) {
       if (this.find(messageId)) return true;

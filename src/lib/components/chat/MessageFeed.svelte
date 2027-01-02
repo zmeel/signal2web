@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { on } from 'svelte/events';
   import { formatDay } from '#lib/client/dates.ts';
-  import type { Conversation } from '#lib/client/messages/conversation.svelte.ts';
+  import type { MessageList } from '#lib/client/messages/conversation.svelte.ts';
   import type { Chat, Message } from '#lib/client/messages/open-sealed.ts';
   import { previewText, toggleReaction } from '#lib/client/messages/outgoing.ts';
   import type { Selection } from '#lib/client/messages/selection.svelte.ts';
@@ -15,14 +15,15 @@
     chat?: Chat;
     /** Shown with every message, for the archive. */
     chatTitle?: (message: Message) => string;
-    conversation: Conversation;
-    selection: Selection;
+    conversation: MessageList;
+    /** Absent where nothing can be done with messages. */
+    selection?: Selection;
     /** Whether replies and reactions are impossible. */
     isReadOnly?: boolean;
     /** For problems that happen here, shown by the parent. */
     task: Task;
     onreply?: (message: Message) => void;
-    ondelete: (message: Message) => void;
+    ondelete?: (message: Message) => void;
     /** Called when the keyboard user moves past the last message. */
     onleave?: () => void;
   }
@@ -63,8 +64,13 @@
   /** Such messages are close together. The archive names the chat of each one instead. */
   function followsOwnAuthor(index: number): boolean {
     const [previous, message] = [messages[index - 1], messages[index]];
-    if (!chat || startsDay(index)) return false;
+    if (!chat || startsDay(index) || previous?.remark === 'chat') return false;
     return previous?.author?.address === message?.author?.address;
+  }
+
+  function labelOf(message: Message): string {
+    const text = previewText(message);
+    return message.remark === 'chat' ? text : `${message.author?.name ?? 'You'}: ${text}`;
   }
 
   function showsAuthor(index: number): boolean {
@@ -139,7 +145,7 @@
   const loadsNewer = whenVisible(loadNewer);
 
   function canAnswer(message: Message): boolean {
-    return chat !== undefined && !isReadOnly && !message.isDeleted && !selection.isActive;
+    return chat !== undefined && !isReadOnly && !message.isDeleted && !selection?.isActive;
   }
 
   async function react(message: Message, emoji: string) {
@@ -159,7 +165,7 @@
 
   function select({ messageId }: Message) {
     openedId = undefined;
-    selection.toggle(messageId);
+    selection?.toggle(messageId);
   }
 
   /** For touch screens; with a mouse, pointing at a message is enough. */
@@ -185,9 +191,9 @@
       ArrowDown: () => move(index + 1),
       Home: () => move(0),
       End: () => move(messages.length - 1),
-      Escape: () => (selection.isActive ? selection.stop() : onleave?.()),
-      x: () => selection.toggle(message.messageId),
-      Delete: () => ondelete(message),
+      Escape: () => (selection?.isActive ? selection.stop() : onleave?.()),
+      x: () => selection?.toggle(message.messageId),
+      Delete: () => ondelete?.(message),
       ...(canAnswer(message) && {
         r: () => onreply?.(message),
         e: () => (pickingId = message.messageId)
@@ -232,32 +238,36 @@
       {#each messages as message, index (message.messageId)}
         {#if startsDay(index)}<p class="day">{formatDay(message.sentAt)}</p>{/if}
         <article
-          class={{ selecting: selection.isActive, close: followsOwnAuthor(index) }}
+          class={{ selecting: selection?.isActive, close: followsOwnAuthor(index) }}
           data-id={message.messageId}
-          aria-label="{message.author?.name ?? 'You'}: {previewText(message)}"
+          aria-label={labelOf(message)}
           onfocusin={() => (chosenId = message.messageId)}
           {@attach (article) => {
             article.tabIndex = message.messageId === currentId ? 0 : -1;
           }}
         >
-          <MessageBubble
-            {message}
-            chatTitle={chatTitle?.(message)}
-            isQuoteDeleted={isDeleted(message.quote?.messageId)}
-            canAnswer={canAnswer(message)}
-            isSelecting={selection.isActive}
-            showsAuthor={showsAuthor(index)}
-            isCurrent={message.messageId === currentId}
-            isOpen={message.messageId === openedId}
-            isPicking={message.messageId === pickingId}
-            isHighlighted={message.messageId === highlightedId}
-            onreply={() => reply(message)}
-            onselect={() => select(message)}
-            onpick={(isPicking) => closePicker(message, isPicking)}
-            onreact={(emoji) => react(message, emoji)}
-            onopenquote={(id) => task.run(() => openQuoted(id))}
-          />
-          {#if selection.isActive}
+          {#if message.remark === 'chat'}
+            <p class="day"><bdi>{message.text}</bdi></p>
+          {:else}
+            <MessageBubble
+              {message}
+              chatTitle={chatTitle?.(message)}
+              isQuoteDeleted={isDeleted(message.quote?.messageId)}
+              canAnswer={canAnswer(message)}
+              canSelect={selection?.isActive === false}
+              showsAuthor={showsAuthor(index)}
+              isCurrent={message.messageId === currentId}
+              isOpen={message.messageId === openedId}
+              isPicking={message.messageId === pickingId}
+              isHighlighted={message.messageId === highlightedId}
+              onreply={() => reply(message)}
+              onselect={() => select(message)}
+              onpick={(isPicking) => closePicker(message, isPicking)}
+              onreact={(emoji) => react(message, emoji)}
+              onopenquote={(id) => task.run(() => openQuoted(id))}
+            />
+          {/if}
+          {#if selection?.isActive}
             <!-- Covers the whole message, so links and buttons in it do not get in the way. -->
             <label class={{ chosen: selection.has(message.messageId) }}>
               <input
@@ -346,6 +356,8 @@
     padding: 0.5rem;
     color: var(--text-muted);
     font-size: 0.8125rem;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .more {

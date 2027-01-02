@@ -8,5 +8,6 @@ export const POST: RequestHandler = endpointWithoutInput(async (event) => {
   const { config, database } = event.locals.context;
   const token = resetUser(database, event.params.id, by);
   await event.locals.connections.unlink(event.params.id);
+  await event.locals.context.whatsappFiles.deleteAll(event.params.id);
   return { link: inviteLink(config.origin, token) };
 });

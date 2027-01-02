@@ -21,6 +21,12 @@
   <nav aria-label="Main" class="row">
     <a href={resolve('/')} aria-current={page.route.id === '/' ? 'page' : undefined}>Chats</a>
     <a
+      href={resolve('/whatsapp')}
+      aria-current={page.route.id === '/whatsapp' ? 'page' : undefined}
+    >
+      WhatsApp
+    </a>
+    <a
       href={resolve('/settings')}
       aria-current={page.route.id === '/settings' ? 'page' : undefined}
     >
@@ -70,6 +76,21 @@
   }
 
   @media (max-width: 40rem) {
+    header {
+      gap: 0.25rem;
+      padding-inline: 0.5rem;
+      font-size: 0.9375rem;
+    }
+
+    nav a {
+      padding-inline: 0.3rem;
+    }
+
+    button {
+      padding-inline: 0.4rem;
+      white-space: nowrap;
+    }
+
     .name {
       display: none;
     }
