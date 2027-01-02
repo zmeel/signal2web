@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { pushState } from '$app/navigation';
+  import { page } from '$app/state';
+  import { goBack } from '#lib/client/go-back.ts';
   import type { Message } from '#lib/client/messages/open-sealed.ts';
   import { Task } from '#lib/client/task.svelte.ts';
   import { describeChat } from '#lib/client/whatsapp/choices.ts';
   import { fetchMessages, type StoredChat } from '#lib/client/whatsapp/stored-chat.ts';
   import { asChat, StoredConversation } from '#lib/client/whatsapp/stored-conversation.svelte.ts';
+  import IconButton from '#lib/components/chat/IconButton.svelte';
   import MessageFeed from '#lib/components/chat/MessageFeed.svelte';
   import Pane from '#lib/components/chat/Pane.svelte';
+  import SharedView from '#lib/components/chat/SharedView.svelte';
   import FailureMessage from '#lib/components/FailureMessage.svelte';
   import ChatResults from './ChatResults.svelte';
 
@@ -18,9 +23,11 @@
   let conversation = $state.raw<StoredConversation>();
   let feed = $state<MessageFeed>();
   let searchField: HTMLInputElement;
+  let mediaButton: HTMLElement | undefined;
   let query = $state('');
   let isSearching = $state(false);
   const showsResults = $derived(isSearching && query.trim() !== '');
+  const showsShared = $derived(page.state.showsShared === true && conversation !== undefined);
 
   onMount(() => void task.run(load));
 
@@ -37,6 +44,21 @@
     await feed?.goTo(message.messageId, { highlights: true });
   }
 
+  function openShared() {
+    pushState('', { ...page.state, showsShared: true });
+  }
+
+  async function showFromShared(message: Message) {
+    await goBack();
+    await show(message);
+  }
+
+  // Also after a step back with the browser.
+  $effect(() => {
+    if (showsShared) return () => mediaButton?.focus();
+    return undefined;
+  });
+
   async function showNewest() {
     conversation?.showNewest();
     await tick();
@@ -46,7 +68,7 @@
 
   function handleKey(event: KeyboardEvent) {
     const isShortcut = (event.ctrlKey || event.metaKey) && event.key === 'k';
-    if (!isShortcut) return;
+    if (!isShortcut || showsShared) return;
     event.preventDefault();
     searchField.focus();
   }
@@ -58,51 +80,72 @@
 </svelte:head>
 
 <main>
-  <Pane
-    title={chat.title}
-    subtitle="WhatsApp · {describeChat(chat)}"
-    chat={shown}
-    {onback}
-    backLabel="Back to your WhatsApp chats"
-  >
-    <div class="search">
-      <input
-        type="search"
-        aria-label="Search in this chat"
-        placeholder="Search in this chat"
-        autocomplete="off"
-        disabled={!conversation}
-        bind:value={query}
-        bind:this={searchField}
-        oninput={() => (isSearching = true)}
-        onfocus={() => (isSearching = true)}
-      />
-    </div>
-    <FailureMessage message={task.failure} />
-    {#if !conversation && task.isRunning}<p class="note" role="status">Opening the chat…</p>{/if}
-    {#if conversation}
-      <div class="area">
-        <div class="feed" inert={showsResults}>
-          <MessageFeed
-            bind:this={feed}
-            chat={shown}
-            {conversation}
-            {task}
-            isReadOnly
-            onleave={() => searchField.focus()}
-          />
-          {#if conversation.newer}
-            <button class="newest" onclick={showNewest}>Go to the newest messages</button>
+  <div class={{ chat: true, covered: showsShared }}>
+    <Pane
+      title={chat.title}
+      subtitle="WhatsApp · {describeChat(chat)}"
+      chat={shown}
+      {onback}
+      backLabel="Back to your WhatsApp chats"
+    >
+      {#snippet actions()}
+        <IconButton
+          icon="media"
+          label="Media, files and links"
+          disabled={!conversation}
+          onclick={openShared}
+          {@attach (button: HTMLElement) => {
+            mediaButton = button;
+          }}
+        />
+      {/snippet}
+      <div class="search">
+        <input
+          type="search"
+          aria-label="Search in this chat"
+          placeholder="Search in this chat"
+          autocomplete="off"
+          disabled={!conversation}
+          bind:value={query}
+          bind:this={searchField}
+          oninput={() => (isSearching = true)}
+          onfocus={() => (isSearching = true)}
+        />
+      </div>
+      <FailureMessage message={task.failure} />
+      {#if !conversation && task.isRunning}<p class="note" role="status">Opening the chat…</p>{/if}
+      {#if conversation}
+        <div class="area">
+          <div class="feed" inert={showsResults}>
+            <MessageFeed
+              bind:this={feed}
+              chat={shown}
+              {conversation}
+              {task}
+              isReadOnly
+              onleave={() => searchField.focus()}
+            />
+            {#if conversation.newer}
+              <button class="newest" onclick={showNewest}>Go to the newest messages</button>
+            {/if}
+          </div>
+          {#if showsResults}
+            <div class="results">
+              <ChatResults {query} {conversation} onselect={show} />
+            </div>
           {/if}
         </div>
-        {#if showsResults}
-          <div class="results">
-            <ChatResults {query} {conversation} onselect={show} />
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </Pane>
+      {/if}
+    </Pane>
+  </div>
+  {#if conversation && showsShared}
+    <SharedView
+      shared={conversation.shared}
+      chatTitle={chat.title}
+      onback={goBack}
+      onopen={showFromShared}
+    />
+  {/if}
 </main>
 
 <style>
@@ -118,6 +161,21 @@
     :global(:root:is([data-theme='liquid-glass'], [data-theme='field-glass'])) main {
       margin-top: 0.6rem;
     }
+  }
+
+  main > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .chat {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* Still there, so that it keeps its place. */
+  .covered {
+    visibility: hidden;
   }
 
   .search {

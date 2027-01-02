@@ -18,7 +18,7 @@ declare global {
       /** The opened chat. Not in the address, where a proxy could log it. */
       chatId?: string;
       showsArchivedMessages?: boolean;
-      /** The media, files and links of the opened chat, one step after the chat itself. */
+      /** The media, files and links of the opened chat, from Signal or WhatsApp, one step after the chat itself. */
       showsShared?: boolean;
       /** The opened chat from WhatsApp, which is on a page of its own. */
       whatsAppChatId?: string;

@@ -17,9 +17,12 @@
   }
 
   let { title, subtitle, chat, onback, backLabel, actions, children, ...rest }: Props = $props();
+
+  // There can be two, of which one covers the other.
+  const id = $props.id();
 </script>
 
-<section aria-labelledby="pane-title" {...rest}>
+<section aria-labelledby={id} {...rest}>
   <header>
     <span class={{ back: true, always: backLabel }}>
       <IconButton icon="back" label={backLabel ?? 'Back to chats'} onclick={onback} />
@@ -27,7 +30,7 @@
     {#if chat}<Avatar name={chat.title} address={chat.address} />{/if}
     <div class="titles">
       <!-- On a phone, this is the only part of the page that is visible. -->
-      <h1 id="pane-title"><bdi>{title}</bdi></h1>
+      <h1 {id}><bdi>{title}</bdi></h1>
       {#if subtitle}<p class="muted">{subtitle}</p>{/if}
     </div>
     {@render actions?.()}

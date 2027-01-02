@@ -1,13 +1,13 @@
 import { messagesOf } from './conversation.svelte.ts';
 import type { Mailbox, MailboxListener } from './mailbox.svelte.ts';
 import type { Message } from './open-sealed.ts';
-import { SharedIndex, type Shared } from './shared-index.ts';
+import { SharedIndex, type Shared, type SharedList } from './shared-index.ts';
 
 /**
  * Everything that was shared in a chat, newest first. The server cannot tell which messages
  * contain a link, so the browser opens all messages of the chat, and shows what it finds.
  */
-export class SharedItems implements MailboxListener {
+export class SharedItems implements MailboxListener, SharedList {
   isComplete = $state(false);
   /** How many messages have been opened so far. */
   checked = $state(0);

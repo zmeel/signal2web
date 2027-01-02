@@ -23,6 +23,16 @@ export interface Shared {
   readonly links: readonly SharedLink[];
 }
 
+/** Everything that was shared in a chat, newest first. */
+export interface SharedList {
+  readonly media: readonly SharedFile[];
+  readonly files: readonly SharedFile[];
+  readonly links: readonly SharedLink[];
+  readonly isComplete: boolean;
+  /** How many messages have been looked at so far. */
+  readonly checked: number;
+}
+
 /** Sound is listed with the files, because there is nothing to see. */
 function isVisible({ attachment: { contentType } }: SharedFile): boolean {
   return claimsToBeMedia(contentType) && !contentType.startsWith('audio/');

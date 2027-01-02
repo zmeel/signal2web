@@ -3,6 +3,7 @@ import type { WhatsAppMessage } from '#lib/shared/whatsapp.ts';
 import type { MessageList } from '../messages/conversation.svelte.ts';
 import { MessageIndex } from '../messages/message-index.ts';
 import type { Chat, Message } from '../messages/open-sealed.ts';
+import { SharedIndex, type SharedList } from '../messages/shared-index.ts';
 import type { StoredChat } from './stored-chat.ts';
 
 const pageSize = 50;
@@ -42,10 +43,24 @@ function asMessage(message: WhatsAppMessage, index: number, chat: StoredChat): M
   };
 }
 
+function findShared(messages: readonly Message[]): SharedList {
+  const index = new SharedIndex();
+  index.remember(messages);
+  const all = index.list();
+  return {
+    media: all.flatMap(({ media }) => media),
+    files: all.flatMap(({ files }) => files),
+    links: all.flatMap(({ links }) => links),
+    isComplete: true,
+    checked: messages.length
+  };
+}
+
 /** All messages of a chat from WhatsApp, of which the page shows only a part. */
 export class StoredConversation implements MessageList {
   readonly #all: readonly Message[];
   readonly #index = new MessageIndex();
+  #shared: SharedList | undefined;
   #start = $state(0);
   #end = $state(0);
   readonly messages = $derived.by(() => this.#all.slice(this.#start, this.#end));
@@ -54,6 +69,11 @@ export class StoredConversation implements MessageList {
     this.#all = messages.map((message, index) => asMessage(message, index, chat));
     for (const message of this.#all) this.#index.remember(message);
     this.showNewest();
+  }
+
+  /** Looked up only when somebody asks for it, and then remembered. */
+  get shared(): SharedList {
+    return (this.#shared ??= findShared(this.#all));
   }
 
   get older(): string | null {
