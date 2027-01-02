@@ -1,14 +1,33 @@
 import { crc32, deflateSync } from 'node:zlib';
 
-const width = 480;
-const height = 300;
+type Colour = readonly [red: number, green: number, blue: number];
+
+interface Drawing {
+  readonly width: number;
+  readonly height: number;
+  readonly colourAt: (x: number, y: number) => Colour;
+}
 
 /** Sky, a sun and a hill. Drawn here, so no picture of unknown origin is needed. */
-function colourAt(x: number, y: number): [number, number, number] {
-  if (y > 230 - 45 * Math.sin((x / width) * Math.PI)) return [38, 74, 66];
-  if (Math.hypot(x - 330, y - 150) < 38) return [255, 236, 170];
-  const glow = y / height;
-  return [90 + 160 * glow, 110 + 70 * glow, 160 - 40 * glow];
+const sunrise: Drawing = {
+  width: 480,
+  height: 300,
+  colourAt(x, y) {
+    if (y > 230 - 45 * Math.sin((x / 480) * Math.PI)) return [38, 74, 66];
+    if (Math.hypot(x - 330, y - 150) < 38) return [255, 236, 170];
+    const glow = y / 300;
+    return [90 + 160 * glow, 110 + 70 * glow, 160 - 40 * glow];
+  }
+};
+
+/** A face with hair and shoulders, without anybody in particular. */
+function portrait(background: Colour, hair: Colour, shirt: Colour): Drawing {
+  const colourAt = (x: number, y: number): Colour => {
+    if (y > 50 && Math.hypot(x - 80, y - 74) < 36) return [240, 200, 170];
+    if (Math.hypot(x - 80, y - 64) < 44) return hair;
+    return Math.hypot(x - 80, y - 180) < 62 ? shirt : background;
+  };
+  return { width: 160, height: 160, colourAt };
 }
 
 function pngChunk(type: string, content: Uint8Array): Buffer {
@@ -19,7 +38,7 @@ function pngChunk(type: string, content: Uint8Array): Buffer {
   return Buffer.concat([length, body, checksum]);
 }
 
-function drawSunrise(): Buffer {
+function draw({ width, height, colourAt }: Drawing): Buffer {
   const rows = Array.from({ length: height }, (_, y) => {
     const pixels = Array.from({ length: width }, (_, x) => colourAt(x, y));
     return Buffer.from([0, ...pixels.flat()]);
@@ -42,5 +61,12 @@ export const demoFiles = {
     contentType: 'text/plain',
     create: () => Buffer.from('Tent\nRain coat\nMap\nChocolate\n')
   },
-  'sunrise.png': { contentType: 'image/png', create: drawSunrise }
+  'sunrise.png': { contentType: 'image/png', create: () => draw(sunrise) }
+};
+
+/** Some people have no photo, and then their initials are shown. */
+export const demoPhotos: Readonly<Record<string, () => Buffer>> = {
+  'demo-mira': () => draw(portrait([250, 205, 120], [92, 52, 36], [40, 110, 120])),
+  'demo-joost': () => draw(portrait([150, 195, 225], [214, 168, 92], [70, 80, 130])),
+  'demo-hikers': () => draw(sunrise)
 };

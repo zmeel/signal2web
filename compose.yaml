@@ -55,7 +55,6 @@ services:
       # Messages wait at Signal until the app has a connection open to store them.
       JSON_RPC_RECEIVE_MODE: manual
       JSON_RPC_IGNORE_STORIES: 'true'
-      JSON_RPC_IGNORE_AVATARS: 'true'
       JSON_RPC_IGNORE_STICKERS: 'true'
       # A changed safety number has to be accepted by the user.
       JSON_RPC_TRUST_NEW_IDENTITIES: on-first-use

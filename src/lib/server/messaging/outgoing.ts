@@ -38,8 +38,9 @@ export async function throughSignal<Result>(
     return await action(account.accountId);
   } catch (error) {
     log('send_failed', describeError(error));
-    const isUntrusted = error instanceof SignalApiError && error.reason === 'untrusted_identity';
-    throw new RequestError(isUntrusted ? 'identity_changed' : failure);
+    const reason = error instanceof SignalApiError ? error.reason : undefined;
+    if (reason === 'untrusted_identity') throw new RequestError('identity_changed');
+    throw new RequestError(reason === 'unavailable' ? 'signal_unavailable' : failure);
   }
 }
 

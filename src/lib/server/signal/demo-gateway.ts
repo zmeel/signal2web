@@ -1,6 +1,6 @@
 import { minute } from '../security/durations.ts';
 import { createId } from '../security/tokens.ts';
-import { demoFiles } from './demo-files.ts';
+import { demoFiles, demoPhotos } from './demo-files.ts';
 import {
   demoMessages,
   findDemoPartner,
@@ -99,6 +99,10 @@ export class DemoGateway implements SignalGateway {
 
   async listContacts(): Promise<ContactList> {
     return { contacts: listDemoContacts(), isComplete: true };
+  }
+
+  async readPhoto(_: string, address: string): Promise<Uint8Array | undefined> {
+    return demoPhotos[address]?.();
   }
 
   async *readAttachment(id: string): AsyncGenerator<Uint8Array> {

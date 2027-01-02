@@ -14,6 +14,7 @@ import { receiveMessage } from '../../src/lib/server/messaging/receive-message.t
 import { sendMessage } from '../../src/lib/server/messaging/send-message.ts';
 import { createFileKey } from '../../src/lib/server/security/sealing.ts';
 import type { MessageToSend } from '../../src/lib/server/signal/gateway.ts';
+import { SignalApiError } from '../../src/lib/server/signal/signal-api-error.ts';
 import type { OutgoingMessage } from '../../src/lib/shared/messages.ts';
 import { addLinkedUser, createTestApp, type LinkedUser } from './support/app.ts';
 import { gatewayWithFiles, incoming } from './support/incoming.ts';
@@ -127,6 +128,16 @@ test('stores nothing when sending fails', async () => {
   await expect(sendMessage(context, alice.id, chatId, message)).rejects.toThrow('send_failed');
   expect((await readBack(context, alice)).messages).toHaveLength(1);
   expect(ownsAttachment(context.database, alice.id, attachment.id)).toBe(false);
+});
+
+test('says so when Signal cannot be reached', async () => {
+  const { context, alice, chatId } = await setUp();
+  context.signal.send = async () => {
+    throw new SignalApiError('unavailable');
+  };
+  const message = { address: 'mira', text: 'Hi', quote: null, attachments: [] };
+  const attempt = sendMessage(context, alice.id, chatId, message);
+  await expect(attempt).rejects.toThrow('signal_unavailable');
 });
 
 test('files that wait to be sent count towards the storage limit', async () => {
