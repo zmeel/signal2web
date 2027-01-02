@@ -37,13 +37,13 @@ export class MessageIndex {
   }
 
   /** Finds messages that contain all words, newest first. */
-  find(query: string): Message[] {
+  find(query: string, maximum = maximumResults): Message[] {
     const words = fold(query).split(/\s+/).filter(Boolean);
     if (words.length === 0) return [];
     const matches = [...this.#entries.values()].filter(({ folded }) =>
       words.every((word) => folded.includes(word))
     );
     const messages = matches.map(({ message }) => message).toSorted(byNewest);
-    return messages.slice(0, maximumResults);
+    return messages.slice(0, maximum);
   }
 }

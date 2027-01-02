@@ -20,7 +20,7 @@ let linking: DeviceLinking | undefined;
 export const init: ServerInit = () => {
   if (!dev) refuseRoot(process.getuid?.());
   context = createAppContext(process.env);
-  scheduleHousekeeping(context.database, context.attachmentFiles);
+  scheduleHousekeeping(context);
   scheduleExpiry(context);
   connections = new SignalConnections(context);
   connections.start();

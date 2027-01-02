@@ -20,6 +20,8 @@ export interface AppContext {
   readonly database: Database;
   readonly masterKey: MasterKey;
   readonly attachmentFiles: AttachmentFiles;
+  /** Kept apart, because these files stay when the Signal account is unlinked. */
+  readonly whatsappFiles: AttachmentFiles;
   readonly webAuthn: WebAuthn;
   readonly rateLimits: RateLimits;
   readonly liveUpdates: LiveUpdates;
@@ -62,7 +64,8 @@ export function createAppContext(environment: NodeJS.ProcessEnv): AppContext {
     config,
     database,
     masterKey,
-    attachmentFiles: new AttachmentFiles(config.dataDirectory),
+    attachmentFiles: new AttachmentFiles(config.dataDirectory, 'attachments'),
+    whatsappFiles: new AttachmentFiles(config.dataDirectory, 'whatsapp'),
     webAuthn: new WebAuthn(config.origin, new Challenges()),
     rateLimits: new RateLimits(),
     liveUpdates: new LiveUpdates(),

@@ -277,17 +277,34 @@
     padding-inline: 0.75rem;
   }
 
+  /* With a wide or large font, there is a second line, so that nothing falls off. */
+  :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) body header:has(> nav) {
+    flex-wrap: wrap;
+  }
+
   :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) header nav {
     flex-wrap: nowrap;
   }
 
   :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) header nav a {
-    padding-inline: 0.7rem;
+    padding-inline: 0.45rem;
   }
 
   :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) header button {
-    padding-inline: 0.8rem;
+    padding-inline: 0.55rem;
     white-space: nowrap;
+  }
+}
+
+/* The smallest phones. */
+@media (max-width: 25rem) {
+  :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) body header:has(> nav) {
+    padding-inline: 0.4rem;
+    font-size: clamp(0.8125rem, 3.8vw, 0.9375rem);
+  }
+
+  :root:is([data-theme='liquid-glass'], [data-theme='field-glass']) header nav a {
+    padding-inline: 0.3rem;
   }
 }
 

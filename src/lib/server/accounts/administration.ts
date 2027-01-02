@@ -1,6 +1,7 @@
 import { deleteSignalAccount } from '../messaging/signal-accounts.ts';
 import { inTransaction, type Database } from '../storage/database.ts';
 import { RequestError } from '../request-error.ts';
+import { deleteAllWhatsAppChats } from '../whatsapp/chats.ts';
 import { recordAudit, type AuditDetails } from './audit-log.ts';
 import { removeCredentials } from './enrolment.ts';
 import { createResetInvite, createSignupInvite, deleteInvitesForUser } from './invites.ts';
@@ -29,6 +30,7 @@ export function resetUser(database: Database, userId: string, by: AuditDetails):
     requireOtherUser(database, userId, by);
     // Sealed to the old key, so nobody could ever open these messages again.
     deleteSignalAccount(database, userId);
+    deleteAllWhatsAppChats(database, userId);
     removeCredentials(database, userId);
     recordAudit(database, 'account_reset', { ...by, subjectId: userId });
     return createResetInvite(database, userId);

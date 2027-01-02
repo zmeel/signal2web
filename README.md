@@ -41,6 +41,7 @@ new messages. Use an installation only if you trust the person who runs it.
 - Search through all messages, on your own device
 - See all pictures, videos, files and links of a chat together, sorted by month
 - Import older messages from an export that you make in Signal
+- Keep chats that you exported from WhatsApp, encrypted and apart from Signal, and search in them
 - Pin chats, so they stay at the top of the list
 - Archive, restore or delete messages and whole chats, one or many at once
 - Delete your own recent messages for everyone
@@ -66,6 +67,7 @@ can [import older messages](#importing-older-messages) yourself.
 - [HTTPS and your proxy](#https-and-your-proxy)
 - [Linking Signal](#linking-signal)
 - [Importing older messages](#importing-older-messages)
+- [Chats from WhatsApp](#chats-from-whatsapp)
 - [Passkeys that unlock messages](#passkeys-that-unlock-messages)
 - [A PIN on your own devices](#a-pin-on-your-own-devices)
 - [Notifications](#notifications)
@@ -287,6 +289,35 @@ never sees their content.
 - **Not included** are disappearing messages, and files that Signal had not downloaded.
 - **Many photos** take hours, and room on your disk and in your backups. They count towards
   `STORAGE_PER_USER_GB`. When that is full, messages are still imported, but without files.
+
+## Chats from WhatsApp
+
+On the **WhatsApp** page, you can keep chats that you exported from WhatsApp, read them and search
+in them. They stay apart from your chats in Signal, you cannot reply, and you do not need to have
+linked Signal. Signal2Web has no connection to WhatsApp.
+
+1. On your phone, open the chat in WhatsApp, tap the name at the top, and scroll down to **Export
+   chat** (in Dutch: **Exporteer chat**). Choose whether photos and files come along.
+2. Save the ZIP file, for example in **Files** on an iPhone.
+3. In Signal2Web, open **WhatsApp**, and choose the ZIP file. You can choose several at once.
+4. Check the name of the chat, and say which name is yours. Keep the page open until it is ready.
+5. **Delete the ZIP file everywhere.** It is not encrypted. Also empty the trash.
+
+Your browser reads the ZIP file and encrypts everything with your key. The server cannot read it,
+and other users cannot see it. When you open a chat, your browser fetches its text and searches
+in that. Photos and files come only when they are on the screen.
+
+- **A newer export** of the same chat can replace the old one. WhatsApp leaves out the oldest
+  messages of a long chat, so the page warns you if replacing would cost you messages or photos.
+- **One chat at a time** is all that WhatsApp exports. It refuses for chats in which somebody
+  has turned on advanced chat privacy.
+- **An export contains less than the chat:** no reactions, and not which message a reply belongs to.
+- **Made for an iPhone in Dutch.** Exports from Android phones and in other languages have another
+  form. Most of those work too, but look at the dates before you delete the ZIP file.
+- **Photos and files** count towards `STORAGE_PER_USER_GB`, and are part of your backups. While
+  a chat is being replaced, there has to be room for both.
+
+Unlinking Signal does not delete these chats. A reset of your account by an administrator does.
 
 ## Passkeys that unlock messages
 

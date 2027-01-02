@@ -4,6 +4,7 @@ import type { AppContext } from '../app-context.ts';
 import { encodeBytes } from '../http/encoding.ts';
 import { createFileKey, encryptFile } from '../security/sealing.ts';
 import { createId } from '../security/tokens.ts';
+import type { AttachmentFiles } from '../storage/attachment-files.ts';
 import { usedStorage, type StoredAttachment } from './attachments.ts';
 
 export class LimitError extends Error {
@@ -70,7 +71,8 @@ export async function encryptToDisk(
 ): Promise<{ file: StoredFile; record: StoredAttachment }> {
   const key = createFileKey();
   const limited = new LimitedSource(context, userId, maximumFileSize);
-  const record = await write(context, userId, limited, encryptFile(limited.read(source), key));
+  const encrypted = encryptFile(limited.read(source), key);
+  const record = await write(context.attachmentFiles, userId, limited, encrypted);
   return { file: { id: record.id, key: encodeBytes(key) }, record };
 }
 
@@ -78,27 +80,28 @@ export async function encryptToDisk(
 export function storeEncrypted(
   context: AppContext,
   userId: string,
-  source: AsyncIterable<Uint8Array>
+  source: AsyncIterable<Uint8Array>,
+  files = context.attachmentFiles
 ): Promise<StoredAttachment> {
   const limited = new LimitedSource(context, userId, encryptedSize(maximumFileSize));
-  return write(context, userId, limited, limited.read(source));
+  return write(files, userId, limited, limited.read(source));
 }
 
 async function write(
-  { attachmentFiles }: AppContext,
+  files: AttachmentFiles,
   userId: string,
   limited: LimitedSource,
   encrypted: AsyncIterable<Uint8Array>
 ): Promise<StoredAttachment> {
   const id = createId();
   try {
-    await attachmentFiles.write(userId, id, encrypted);
+    await files.write(userId, id, encrypted);
   } catch (error) {
-    await attachmentFiles.delete(userId, id);
+    await files.delete(userId, id);
     throw error;
   } finally {
     limited.finish();
   }
-  const size = (await attachmentFiles.sizeOf(userId, id)) ?? 0;
+  const size = (await files.sizeOf(userId, id)) ?? 0;
   return { id, userId, size };
 }

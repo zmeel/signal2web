@@ -52,6 +52,7 @@ Browser ──TLS── reverse proxy (optional, may be a third party) ── ap
 | Reading another user's chats by changing an ID | Ownership is part of every query; other users' IDs answer "not found"                                                                   | 2     |
 | Receiving another user's live events           | Events are routed by the session's user, never by client input. The session is checked again before every event                         | 2     |
 | Fetching another user's attachment             | signal-api keeps all attachments in one folder without owners, so the app records ownership, encrypts the file and deletes the original | 2, 5  |
+| Reading another user's chats from WhatsApp     | The same rules: every query includes the owner, and only the owner's key opens the content                                              | –     |
 | Ending up with another user's Signal account   | One linking attempt at a time, confirmed with a code sent to the account's own "Note to Self"                                           | 5     |
 | Keeping others from linking                    | After five attempts in an hour without finishing, a user has to wait                                                                    | 6     |
 
@@ -183,6 +184,18 @@ This applies to any third party placed in front of the app that decrypts HTTPS.
   a message that was changed or deleted in the meantime. It learns which messages got files.
 - **Imported messages are as real as the export.** Someone who changes the export before the
   import can add invented messages.
+
+## Known limits of chats from WhatsApp
+
+- **The export itself is not encrypted,** as with Signal. The app can only ask the user to delete it.
+- **The server sees sizes and moments.** It knows how many chats a user keeps, how many files each
+  one has, how large those are, and when the user opens them. Names, texts, dates and the number of
+  messages are sealed or encrypted in the browser.
+- **The ZIP file is read by the browser only.** It comes from the user, but its content was partly
+  written by others. Nothing is unpacked beyond the size that the file announces, pictures are
+  recognised by their content, and texts are cleaned in the same way as those from Signal.
+- **The export is not proof.** It is ordinary text that anyone can change before adding it.
+- **People are only names.** Two people with the same name are one person here.
 
 ## Known limits of notifications
 

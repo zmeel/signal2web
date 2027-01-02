@@ -1,6 +1,6 @@
-import { execute, queryAll, queryOne, type Database } from '../storage/database.ts';
+import { execute, queryOne, type Database } from '../storage/database.ts';
 import type { AttachmentFiles } from '../storage/attachment-files.ts';
-import { day, hour } from '../security/durations.ts';
+import { day } from '../security/durations.ts';
 
 export interface StoredAttachment {
   readonly id: string;
@@ -45,24 +45,17 @@ export function deleteOldUploads(database: Database): void {
   execute(database, 'DELETE FROM uploads WHERE created_at < ?', Date.now() - day);
 }
 
+/** Everything that the user keeps here, also from WhatsApp. */
 export function usedStorage(database: Database, userId: string): number {
   const sql = `SELECT ifnull(sum(size), 0) AS total FROM (
                  SELECT size FROM attachments WHERE user_id = ?
-                 UNION ALL SELECT size FROM uploads WHERE user_id = ?)`;
-  return queryAll<{ total: number }>(database, sql, userId, userId)[0]?.total ?? 0;
+                 UNION ALL SELECT size FROM uploads WHERE user_id = ?
+                 UNION ALL SELECT size FROM whatsapp_files WHERE user_id = ?)`;
+  return queryOne<{ total: number }>(database, sql, userId, userId, userId)?.total ?? 0;
 }
 
-/**
- * Removes files without a record. They can remain if the app stops halfway through
- * storing or deleting. Recent files are skipped, because their record may be coming.
- */
-export async function deleteOrphanedFiles(
-  database: Database,
-  files: AttachmentFiles
-): Promise<void> {
-  for (const { userId, id, createdAt } of await files.list()) {
-    const isRecent = createdAt > Date.now() - hour;
-    const isKnown = ownsAttachment(database, userId, id) || findUpload(database, userId, id);
-    if (!isRecent && !isKnown) await files.delete(userId, id);
-  }
+export function deleteOrphanedFiles(database: Database, files: AttachmentFiles): Promise<void> {
+  return files.deleteUnknown((userId, id) => {
+    return ownsAttachment(database, userId, id) || findUpload(database, userId, id) !== undefined;
+  });
 }

@@ -184,6 +184,7 @@ const sealed = z
   .string()
   .regex(/^[\w-]{65,}$/)
   .max(maximumSealedSize);
+export const whatsAppChat = z.object({ sealed, replaces: id.nullable() });
 export const chatToImport = z.object({ address, id, sealed, isArchived: z.boolean() });
 export const messageLookup = z.object({
   address,
